@@ -1,92 +1,79 @@
 import { Link, useNavigate } from "react-router-dom";
 
+const items = [
+  {
+    to: "/user-dashboard/profile",
+    label: "Account Setting",
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5.121 17.804A13 13 0 0112 15c2.5 0 4.847.7 6.879 1.921M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+    ),
+  },
+  {
+    to: "/user-dashboard/subscription",
+    label: "Subscriptions",
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+      </svg>
+    ),
+  },
+  {
+    to: "/user-dashboard/saved-books",
+    label: "My Saved books",
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+      </svg>
+    ),
+  },
+  {
+    to: "/user-dashboard/purchased-books",
+    label: "My Purchased books",
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+      </svg>
+    ),
+  },
+];
+
 export const ProfilePopUp = ({ handleProfilePop }) => {
   const navigate = useNavigate();
 
   const handleLogout = () => {
-    // Remove user from local storage
-    localStorage.removeItem("token");
-    localStorage.removeItem("firstname");
-    localStorage.removeItem("lastname");
-    localStorage.removeItem("email");
-
-    // Redirect to the home page
+    localStorage.removeItem("userData");
+    localStorage.removeItem("subscription");
+    localStorage.removeItem("profilePicture");
+    handleProfilePop?.();
     navigate("/");
   };
 
   return (
-    <div className="justify-center items-stretch shadow-md bg-white flex w-[13rem] flex-col p-4">
-      <Link
-        to={"/user-dashboard/profile"}
-        onClick={handleProfilePop}
-        className="hover:bg-green-500 p-2 rounded cursor-pointer items-center flex justify-between gap-3 ease-in-out duration-200 hover:gap-1"
-      >
-        <img
-          loading="lazy"
-          src="https://cdn.builder.io/api/v1/image/assets/TEMP/9438b608d98cb7a01b9f8cd8ad145b7a20744f94f28b8f75e0df37c2737e72a3?"
-          className="aspect-[1.06] object-contain object-center w-[17px] overflow-hidden shrink-0 max-w-full my-auto"
-        />
-        <div className="text-zinc-700 text-[0.9rem] font-medium leading-5 self-stretch grow whitespace-nowrap">
-          Account Setting
-        </div>
-      </Link>
-      <Link
-        to={"/user-dashboard/subscription"}
-        onClick={handleProfilePop}
-        className="hover:bg-green-500 p-2 cursor-pointer items-center flex justify-between gap-3 rounded ease-in-out duration-200 hover:gap-1"
-      >
-        <img
-          loading="lazy"
-          src="https://cdn.builder.io/api/v1/image/assets/TEMP/a5e15da7184842f876612ef5685a90f7dc2086541ca5142a4cfe00d29b1d6467?"
-          className="aspect-[1.06] object-contain object-center w-[17px] overflow-hidden shrink-0 max-w-full my-auto"
-        />
+    <div className="shadow-lg bg-white rounded-lg w-56 p-2 border border-gray-100">
+      {items.map((item) => (
+        <Link
+          key={item.to}
+          to={item.to}
+          onClick={handleProfilePop}
+          className="flex items-center gap-3 p-2 rounded-md text-sm text-zinc-700 hover:bg-green-50 hover:text-green-700 transition focus:outline-none focus:bg-green-50"
+        >
+          <span className="text-zinc-500">{item.icon}</span>
+          <span>{item.label}</span>
+        </Link>
+      ))}
 
-        <div className="text-zinc-700 text-[0.9rem] font-medium leading-5 self-stretch grow whitespace-nowrap">
-          Subscriptions
-        </div>
-      </Link>
-      <Link
-        to={"/user-dashboard/saved-books"}
-        onClick={handleProfilePop}
-        className="hover:bg-green-500 p-2 cursor-pointer items-center flex justify-between gap-3 rounded ease-in-out duration-200 hover:gap-1"
-      >
-        <img
-          loading="lazy"
-          src="https://cdn.builder.io/api/v1/image/assets/TEMP/ed369c9f34401fe4777810feadc14dcf36e449a5d211a0335285aaf134f3a865?"
-          className="aspect-[1.06] object-contain object-center w-[17px] overflow-hidden shrink-0 max-w-full my-auto"
-        />
-        <div className="text-zinc-700 text-[0.9rem] font-medium leading-5 self-stretch grow whitespace-nowrap">
-          My Saved books
-        </div>
-      </Link>
-      <Link
-        to={"/user-dashboard/purchased-books"}
-        onClick={handleProfilePop}
-        className="hover:bg-green-500 p-2 rounded cursor-pointer items-center flex justify-between gap-3 ease-in-out duration-200 hover:gap-1"
-      >
-        <img
-          loading="lazy"
-          src="https://cdn.builder.io/api/v1/image/assets/TEMP/637c6eb5c0b2c131cc7caa0c975075fa70a7394ca3e4ec5790031d4281aba4ef?"
-          className="aspect-[1.06] object-contain object-center w-[17px] overflow-hidden shrink-0 max-w-full my-auto"
-        />
-        <div className="text-zinc-700 text-[0.9rem] font-medium leading-5 self-stretch grow whitespace-nowrap">
-          My Purchased books
-        </div>
-      </Link>
-
-      <div
+      <button
+        type="button"
         onClick={handleLogout}
-        className="hover:bg-green-500 p-2 rounded cursor-pointer items-center flex justify-between gap-3 ease-in-out duration-200 hover:gap-1"
+        className="w-full flex items-center gap-3 p-2 rounded-md text-sm text-red-500 hover:bg-red-50 transition focus:outline-none focus:bg-red-50"
       >
-        <img
-          loading="lazy"
-          src="https://cdn.builder.io/api/v1/image/assets/TEMP/812c440b-9896-4823-86a9-8fca8dff9d7e?apiKey=ecb6ce71cdf4467d9335c2f7dc302a16&"
-          className="aspect-[1.06] object-contain object-center w-[17px] overflow-hidden shrink-0 max-w-full my-auto"
-        />
-        <div className="text-red-500 text-[0.9rem] font-medium leading-5 self-stretch grow whitespace-nowrap">
-          Logout
-        </div>
-      </div>
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+        </svg>
+        <span>Logout</span>
+      </button>
     </div>
   );
 };
