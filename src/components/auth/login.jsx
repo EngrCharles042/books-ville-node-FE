@@ -1,13 +1,11 @@
 import { useState } from "react";
-import axios from "../../api/axios.jsx";
-import { ClipLoader } from "react-spinners";
-import logo from "../../assets/images/landingPageImages/booksvillelogo.png";
-import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { Link, useNavigate } from "react-router-dom";
+import { ClipLoader } from "react-spinners";
 import { useGoogleLogin } from "@react-oauth/google";
-import authImage from "../../assets/images/authImage.svg";
-import CryptoJS from 'crypto-js';
-import {useEncryption} from "../../hooks/useEncryption.js";
+import axios from "../../api/axios.jsx";
+import { useEncryption } from "../../hooks/useEncryption.js";
+import { AuthLayout } from "./AuthLayout.jsx";
+import { PasswordInput } from "./PasswordInput.jsx";
 
 export const Login = ({
   handleStatus,
@@ -15,40 +13,71 @@ export const Login = ({
   setStatusMessage,
   setStatusColor,
 }) => {
+  const navigate = useNavigate();
 
   const enableStatus = (title, message, color) => {
-    handleStatus();
     setStatusTitle(title);
     setStatusMessage(message);
     setStatusColor(color);
+    handleStatus();
   };
 
   const [verified, setVerified] = useState(true);
-
   const [resendSuccess, setResendSuccess] = useState(false);
-
   const [clip, setClip] = useState(false);
+  const [formData, setFormData] = useState({ email: "", password: "" });
 
-  const navigate = useNavigate();
+  const handleChange = (e) =>
+    setFormData((f) => ({ ...f, [e.target.name]: e.target.value }));
 
-  const [formData, setFormData] = useState({
-    email: "",
-    password: "",
+  const googleLogin = useGoogleLogin({
+    onSuccess: () => {
+      enableStatus(
+        "Login Successful",
+        "You have logged in successfully",
+        "bg-green-600",
+      );
+      setTimeout(() => navigate("/user-dashboard"), 1500);
+    },
+    onError: () =>
+      enableStatus(
+        "Oops!",
+        "Google sign-in failed. Please try again.",
+        "bg-red-600",
+      ),
   });
 
-  const [showPassword, setShowPassword] = useState(false);
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!verified && !resendSuccess) return;
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
+    setClip(true);
+    try {
+      const payload = {
+        email: formData.email,
+        password: `${useEncryption(formData.password)}`,
+      };
+      const result = await axios.post("/auth/login", payload);
+      setClip(false);
 
-  const handleTogglePassword = () => {
-    setShowPassword(!showPassword);
-  };
+      if (result.data.responseMessage === "notVerified") {
+        setVerified(false);
+        setTimeout(() => setVerified(true), 6000);
+        return;
+      }
 
-  const login = useGoogleLogin({
-    onSuccess: (tokenResponse) => {
-      console.log(tokenResponse);
+      localStorage.setItem(
+        "userData",
+        JSON.stringify(result.data.responseData),
+      );
+      localStorage.setItem(
+        "subscription",
+        JSON.stringify(result.data.responseData.subscription),
+      );
+      localStorage.setItem(
+        "profilePicture",
+        JSON.stringify(result.data.responseData.profilePicture),
+      );
 
       enableStatus(
         "Login Successful",
@@ -57,242 +86,125 @@ export const Login = ({
       );
 
       setTimeout(() => {
-        navigate("/user-dashboard");
-      }, 2500);
-    },
-
-    onError: (tokenResponse) => {
-      enableStatus(
-        "Oops!",
-        "Something went wrong, Please check your inputs and try again",
-        "bg-red-600",
-      );
-    },
-  });
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (!verified && !resendSuccess) {
-      return;
-    }
-    try {
-      setClip(true);
-
-      const data = {
-        email: `${formData.email}`,
-        password: `${useEncryption(formData.password)}`
-      }
-
-      console.log(data)
-
-      // Make API call to your Java backend to handle user registration
-      await axios.post("/auth/login", data).then((result) => {
-        setClip(false);
-
-        if (result.data.responseMessage === "notVerified") {
-          setVerified(false);
-
-          setTimeout(() => {
-            setVerified(true);
-          }, 6000);
-
-          return;
-        }
-
-        enableStatus(
-          "Login Successful",
-          "You have logged in successfully",
-          "bg-green-600",
-        );
-
-        setTimeout(() => {
-          if (result.data.responseData.role === "ADMIN") {
-            navigate("/admin-dashboard");
-          } else if (result.data.responseData.role === "USER") {
-            navigate("/user-dashboard");
-          }
-        }, 2500);
-
-        localStorage.setItem(
-          "userData",
-          JSON.stringify(result.data.responseData),
-        );
-
-        localStorage.setItem(
-          "subscription",
-          JSON.stringify(result.data.responseData.subscription),
-        );
-
-        localStorage.setItem(
-          "profilePicture",
-          JSON.stringify(result.data.responseData.profilePicture),
-        );
-
-        console.log("User login successful");
-      });
+        if (result.data.responseData.role === "ADMIN") navigate("/admin-dashboard");
+        else navigate("/user-dashboard");
+      }, 1500);
     } catch (error) {
       setClip(false);
-
       enableStatus(
         "Oops!",
-        "Something went wrong, Please check your inputs and try again",
+        error.response?.data?.responseMessage ||
+          "Login failed. Please check your inputs and try again.",
         "bg-red-600",
       );
-
-      // Handle error (display error message, log, etc.)
-      console.error("login failed:", error.message);
     }
   };
+
   const handleResendVerification = async () => {
     try {
-      await axios.post("", { email: formData.email });
+      await axios.post("/auth/resend-verification", { email: formData.email });
       setResendSuccess(true);
       setVerified(true);
-
-      setTimeout(() => {
-        setResendSuccess(false);
-      }, 3000);
-    } catch (error) {
-      console.error("Error resending verification email:", error.message);
+      setTimeout(() => setResendSuccess(false), 3000);
+    } catch {
+      enableStatus(
+        "Oops!",
+        "Could not resend verification mail.",
+        "bg-red-600",
+      );
     }
   };
 
   return (
-    <div className="flex">
-      <div>
-        <img loading="lazy" src={authImage} alt="authentication image" />
-      </div>
-
-      <div className="bg-emerald-200 flex flex-col justify-center items-center px-16 py-12 max-md:px-5">
-        <div>
-          <form
-            onSubmit={handleSubmit}
-            className="shadow-lg bg-white flex w-[564px] max-w-full flex-col mt-[10%] px-11 py-9 rounded-xl max-md:my-10 max-md:px-5"
-          >
-            <div className="items-stretch self-center flex gap-1.5">
-              <img
-                srcSet={logo}
-                className="aspect-square object-contain object-center w-[41px] overflow-hidden shrink-0 max-w-full"
-              />
-              <div className="text-green-500 text-xl font-semibold leading-7 self-center grow whitespace-nowrap my-auto">
-                <span className="text-black">Books</span>
-                <span className="text-green-500">Ville</span>
-              </div>
-            </div>
-            <div className="text-gray-900 text-2xl font-bold leading-9 self-center whitespace-nowrap mt-2.5">
-              Welcome back to BooksVille
-            </div>
-            {!verified && !resendSuccess && (
-              <div className="w-full bg-red-300 p-4 rounded text-white mt-2">
-                <p className="text-center">
-                  Your Account has not been verified, please visit your email to
-                  proceed.
-                </p>
-                <div className="flex justify-between items-center mt-2">
-                  <p>Did not Get the Mail? </p>
-                  <button
-                    onClick={handleResendVerification}
-                    className="rounded p-2 bg-red-800"
-                  >
-                    Resend Verification Mail
-                  </button>
-                </div>
-              </div>
-            )}
-            {resendSuccess && (
-              <div className="w-full bg-green-500 p-4 rounded text-white mt-2">
-                <p className="text-center">
-                  Verification mail successfully resent
-                </p>
-              </div>
-            )}
-
-            <div className="text-neutral-800 text-sm font-medium flex flex-col leading-5 self-stretch mt-2 max-md:max-w-full">
-              <label htmlFor="email">Email Address</label>
-
-              <input
-                id="email"
-                name="email"
-                type="email"
-                value={formData.email}
-                onChange={handleChange}
-                autoComplete="email"
-                className="text-neutral-500 text-base leading-6 whitespace-nowrap self-stretch rounded border border-[color:var(--Grey-600,#475467)] bg-white justify-center mt-1 pl-3 pr-16 py-3 border-solid items-start max-md:max-w-full max-md:pr-5"
-                required
-              />
-            </div>
-
-            <div className="text-neutral-800 text-sm font-medium flex flex-col leading-5 self-stretch mt-2 max-md:max-w-full">
-              <label htmlFor="password">Password</label>
-
-              <input
-                type={showPassword ? "text" : "password"}
-                name="password"
-                id="password"
-                value={formData.password}
-                onChange={handleChange}
-                required
-                autoComplete="given-name"
-                className="text-neutral-500 text-base leading-6 whitespace-nowrap self-stretch rounded border border-[color:var(--Grey-600,#475467)] bg-white justify-center mt-1 pl-3 pr-16 py-3 border-solid items-start max-md:max-w-full max-md:pr-5"
-              />
-
-              <span
-                className="password-toggle text-green-700 relative top-[-2rem] left-[28rem]"
-                onClick={handleTogglePassword}
-              >
-                {showPassword ? <FaEyeSlash /> : <FaEye />}
-              </span>
-            </div>
-
-            <Link
-              to={"/forgot-password"}
-              className="cursor-pointer w-fit text-green-500 text-base leading-6 tracking-normal underline self-stretch max-md:max-w-full"
-            >
-              Forgot Password
-            </Link>
-
-            <div className="self-stretch flex items-stretch justify-between gap-3.5 max-md:max-w-full max-md:flex-wrap max-md:justify-center">
-              <div className="bg-gray-200 self-center w-[221px] shrink-0 h-px my-auto" />
-              <div className="text-gray-400 text-sm leading-5">OR</div>
-              <div className="bg-gray-200 self-center w-[203px] shrink-0 h-0.5 my-auto" />
-            </div>
-            <div
-              onClick={login}
-              className="hover:bg-gray-300 transition cursor-pointer justify-center items-center self-stretch border border-[color:var(--Grey-300,#D0D5DD)] bg-white flex flex-col mt-3 px-16 py-3 rounded-lg border-solid max-md:max-w-full max-md:px-5"
-            >
-              <div className="flex items-stretch gap-2">
-                <img
-                  loading="lazy"
-                  src="https://cdn.builder.io/api/v1/image/assets/TEMP/e983b13740a4f6b8c54887c249a551ecbdf922916371d1498c09f3fa03f1f9b1?"
-                  className="aspect-square object-contain object-center w-6 overflow-hidden shrink-0 max-w-full"
-                />
-                <div className="text-gray-400 text-sm leading-5 self-center grow whitespace-nowrap my-auto">
-                  Sign in with Google
-                </div>
-              </div>
-            </div>
-
+    <AuthLayout
+      title="Welcome back to BooksVille"
+      footer={
+        <>
+          Don't have an account?{" "}
+          <Link to="/signup" className="font-semibold text-green-500 hover:underline">
+            Sign up here
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        {!verified && !resendSuccess && (
+          <div className="bg-red-100 border border-red-300 text-red-800 p-3 rounded-lg text-sm">
+            <p>Your account hasn't been verified yet. Please check your email.</p>
             <button
-              type="submit"
-              className="cursor-pointer h-[2.5rem] hover:bg-black text-gray-50 text-base font-semibold leading-4 whitespace-nowrap flex justify-center items-center bg-green-500 self-stretch mt-1.5 px-16 py-3 rounded-xl max-md:max-w-full max-md:px-5"
+              type="button"
+              onClick={handleResendVerification}
+              className="mt-2 w-full text-center bg-red-600 hover:bg-red-700 text-white rounded-md py-2 text-sm font-medium transition"
             >
-              {!clip ? (
-                "LOGIN"
-              ) : (
-                <ClipLoader color="#FFFFFF" loading={true} size={20} />
-              )}
+              Resend verification mail
             </button>
+          </div>
+        )}
+        {resendSuccess && (
+          <div className="bg-green-100 border border-green-300 text-green-800 p-3 rounded-lg text-sm text-center">
+            Verification mail sent again.
+          </div>
+        )}
 
-            <div className="text-green-500 text-sm leading-5 self-center whitespace-nowrap mt-6">
-              <span className=" text-gray-400">Don’t have an account ? </span>
-              <span className="font-semibold underline text-green-500">
-                <Link to={"/signup"}>Sign Up here</Link>
-              </span>
-            </div>
-          </form>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="email" className="text-sm font-medium text-neutral-800">
+            Email Address
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            value={formData.email}
+            onChange={handleChange}
+            autoComplete="email"
+            required
+            className="w-full text-black text-base rounded-lg border border-gray-300 bg-white px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+          />
         </div>
-      </div>
-    </div>
+
+        <PasswordInput
+          id="password"
+          name="password"
+          label="Password"
+          value={formData.password}
+          onChange={handleChange}
+          autoComplete="current-password"
+        />
+
+        <Link
+          to="/forgot-password"
+          className="self-start text-sm text-green-500 hover:underline underline-offset-2"
+        >
+          Forgot password?
+        </Link>
+
+        <button
+          type="submit"
+          disabled={clip}
+          className="h-11 flex justify-center items-center bg-green-500 hover:bg-green-600 disabled:opacity-60 text-white font-semibold rounded-xl transition focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+        >
+          {clip ? <ClipLoader color="#FFFFFF" loading size={20} /> : "Log In"}
+        </button>
+
+        <div className="flex items-center gap-3 my-2">
+          <div className="h-px bg-gray-200 flex-1" />
+          <span className="text-xs text-gray-400 uppercase">or</span>
+          <div className="h-px bg-gray-200 flex-1" />
+        </div>
+
+        <button
+          type="button"
+          onClick={() => googleLogin()}
+          className="flex items-center justify-center gap-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-600 text-sm font-medium px-4 py-2.5 rounded-lg transition focus:outline-none focus:ring-2 focus:ring-green-500"
+        >
+          <img
+            src="https://cdn.builder.io/api/v1/image/assets/TEMP/e983b13740a4f6b8c54887c249a551ecbdf922916371d1498c09f3fa03f1f9b1?"
+            alt=""
+            className="w-5 h-5"
+          />
+          Sign in with Google
+        </button>
+      </form>
+    </AuthLayout>
   );
 };

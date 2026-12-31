@@ -1,9 +1,8 @@
 import { useState } from "react";
-import axios from "../../api/axios.jsx";
-import logo from "../../assets/images/landingPageImages/booksvillelogo.png";
-import authImage from "../../assets/images/authImage.svg";
-import { ClipLoader } from "react-spinners";
 import { Link } from "react-router-dom";
+import { ClipLoader } from "react-spinners";
+import axios from "../../api/axios.jsx";
+import { AuthLayout } from "./AuthLayout.jsx";
 
 export const ForgotPassword = ({
   handleStatus,
@@ -12,120 +11,99 @@ export const ForgotPassword = ({
   setStatusColor,
 }) => {
   const enableStatus = (title, message, color) => {
-    handleStatus();
     setStatusTitle(title);
     setStatusMessage(message);
     setStatusColor(color);
+    handleStatus();
   };
 
   const [clip, setClip] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [formData, setFormData] = useState({ email: "" });
 
-  const [formData, setFormData] = useState({
-    email: "",
-  });
-
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
+  const handleChange = (e) =>
+    setFormData((f) => ({ ...f, [e.target.name]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
+    setClip(true);
     try {
-      setClip(true);
-
-      // Make API call to your Java backend to handle user registration
-      await axios
-        .post("/auth/user-forgot-password", formData)
-        .then((result) => {
-          setClip(false);
-
-          enableStatus(
-            "Congratulations, Reset Instructions has been sent to your Email Successfully",
-          );
-
-          // Handle success (redirect, show message, etc.)
-          console.log(result.data);
-        });
+      await axios.post("/auth/user-forgot-password", formData);
+      setClip(false);
+      setSent(true);
+      enableStatus(
+        "Check your email",
+        "Reset instructions have been sent to your email.",
+        "bg-green-600",
+      );
     } catch (error) {
       setClip(false);
-
       enableStatus(
         "Oops!",
-        "Something went wrong, please try again",
+        error.response?.data?.responseMessage ||
+          "Something went wrong. Please try again.",
         "bg-red-600",
       );
-
-      // Handle error (display error message, log, etc.)
-      console.error("Registration failed:", error.message);
     }
   };
 
   return (
-    <div className="flex">
-      <div>
-        <img loading="lazy" srcSet={authImage} className="" alt="" />
-      </div>
-      <div className="justify-center items-center bg-emerald-200 flex flex-col px-16 py-12 max-md:px-5">
-        <div>
-          <form
-            onSubmit={handleSubmit}
-            className="shadow-lg bg-white flex w-[35.25rem] max-w-full flex-col mt-[15vh] mb-11 px-11 pb-[6rem] pt-[4rem] rounded-xl max-md:my-10 max-md:px-5"
+    <AuthLayout
+      title="Reset your password"
+      footer={
+        <>
+          Go back to{" "}
+          <Link to="/login" className="font-semibold text-green-500 hover:underline">
+            Sign In
+          </Link>
+        </>
+      }
+    >
+      {sent ? (
+        <div className="flex flex-col gap-4 text-center">
+          <div className="bg-green-100 border border-green-300 text-green-800 p-3 rounded-lg text-sm">
+            If an account exists for <span className="font-semibold">{formData.email}</span>,
+            we've sent reset instructions.
+          </div>
+          <button
+            type="button"
+            onClick={() => setSent(false)}
+            className="text-sm text-green-600 hover:underline"
           >
-            <div className="items-stretch self-center flex gap-1.5">
-              <img
-                loading="lazy"
-                srcSet={logo}
-                className="aspect-square object-contain object-center w-[41px] overflow-hidden shrink-0 max-w-full"
-                alt=""
-              />
-              <div className="text-green-500 text-xl font-semibold leading-7 self-center grow whitespace-nowrap my-auto">
-                <span className="text-black">Books</span>
-                <span className="text-green-500">Ville</span>
-              </div>
-            </div>
-            <div className="text-gray-900 text-2xl font-bold leading-8 self-center whitespace-nowrap mt-2.5">
-              Reset your password
-            </div>
-
-            <div className="text-[#98A2B3] text-sm leading-5 text-center mx-auto mb-4 mt-10 max-w-[24.7rem]">
-              Enter your email below and we’ll send you instructions on how to
-              reset your password.
-            </div>
-
-            <div className="text-neutral-800 text-sm flex flex-col font-medium leading-5 self-stretch mt-2 max-md:max-w-full">
-              <label htmlFor="email">Email Address</label>
-              <input
-                type="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                id="email"
-                autoComplete="given-email"
-                className="text-neutral-500 text-base leading-6 whitespace-nowrap self-stretch rounded border border-[color:var(--Gray-3,#828282)] bg-white justify-center mt-1 pl-3 pr-16 py-3 border-solid items-start max-md:max-w-full max-md:pr-5"
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="cursor-pointer h-[2.5rem] hover:bg-black text-gray-50 text-base font-semibold leading-4 whitespace-nowrap flex justify-center items-center bg-green-500 self-stretch mt-1.5 px-16 py-3 rounded-xl max-md:max-w-full max-md:px-5"
-            >
-              {!clip ? (
-                "Send reset instructions"
-              ) : (
-                <ClipLoader color="#FFFFFF" loading={true} size={20} />
-              )}
-            </button>
-
-            <div className="text-green-500 text-sm leading-5 self-center whitespace-nowrap mt-2">
-              <span className=" text-gray-400">Go back to </span>
-              <span className="cursor-pointer font-semibold text-green-500 underline">
-                <Link to={"/login"}>Sign In</Link>
-              </span>
-            </div>
-          </form>
+            Use a different email
+          </button>
         </div>
-      </div>
-    </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <p className="text-sm text-gray-500 text-center">
+            Enter your email and we'll send you instructions to reset your password.
+          </p>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="email" className="text-sm font-medium text-neutral-800">
+              Email Address
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              value={formData.email}
+              onChange={handleChange}
+              autoComplete="email"
+              required
+              className="w-full text-black text-base rounded-lg border border-gray-300 bg-white px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={clip}
+            className="h-11 flex justify-center items-center bg-green-500 hover:bg-green-600 disabled:opacity-60 text-white font-semibold rounded-xl transition focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+          >
+            {clip ? <ClipLoader color="#FFFFFF" loading size={20} /> : "Send reset instructions"}
+          </button>
+        </form>
+      )}
+    </AuthLayout>
   );
 };
