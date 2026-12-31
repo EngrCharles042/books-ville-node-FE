@@ -1,125 +1,87 @@
+import { Link } from "react-router-dom";
+
 export const BuyAndReadBooks = () => {
   return (
-    <div className="container mx-auto px-5 py-9 mt-[3rem] max-w-7xl">
-      {/* Main Title */}
-      <div className="text-center mx-auto text-4xl md:text-5xl font-bold text-green-500 leading-[59px] max-w-[935px] mb-7 md:mb-12">
+    <section className="container mx-auto px-4 lg:px-6 py-12 lg:py-16 max-w-7xl">
+      <h1 className="text-center mx-auto text-3xl sm:text-4xl md:text-5xl font-bold text-green-500 leading-tight max-w-4xl mb-6 md:mb-8">
         <span className="text-black">
           Access Your Personal Bookstore Online.
           <br />
         </span>
-        <span className="text-green-500"> Buy Now</span>
+        <span className="text-green-500">Buy Now</span>
         <span className="text-black">, Read Now!</span>
-      </div>
+      </h1>
 
-      {/* Description */}
-      <div className="text-center mx-auto text-base md:text-lg font-medium text-neutral-800 leading-7 max-w-[824px] mb-7 md:mb-12">
+      <p className="text-center mx-auto text-base md:text-lg text-neutral-800 leading-7 max-w-3xl mb-8 md:mb-12">
         Embark on a literary journey with our curated collection of books –
         where every page holds a new adventure and every cover whispers a
         captivating story.
-      </div>
+      </p>
 
-      {/* Buy and Read buttons */}
-      <div className="flex justify-center gap-4 md:gap-8 mb-10 md:mb-16">
-        <div
-          className="cursor-pointer text-white text-center font-semibold text-base leading-7 transition hover:bg-green-600  bg-green-500 px-4 md:px-10 py-3.5 md:py-3 rounded-xl"
-          style={{
-            width: "100%",
-            maxWidth: "280px",
-            height: "56px",
-            borderRadius: "10px",
-          }}
+      <div className="flex flex-col sm:flex-row justify-center items-center gap-4 md:gap-6 mb-12 md:mb-16">
+        <Link
+          to="/signup"
+          className="w-full sm:w-auto min-w-[200px] text-center text-white font-semibold text-base transition hover:bg-green-600 bg-green-500 px-10 py-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
         >
           Buy Book
-        </div>
-        <div
-          className="cursor-pointer hover:bg-gray-200 transition text-green-500 text-center font-semibold text-base leading-7 border-2 border-green-500 border-solid px-4 md:px-10 py-3.5 md:py-3 rounded-xl"
-          style={{
-            width: "100%",
-            maxWidth: "280px",
-            height: "56px",
-            borderRadius: "10px",
-          }}
+        </Link>
+        <Link
+          to="/login"
+          className="w-full sm:w-auto min-w-[200px] text-center text-green-500 font-semibold text-base transition hover:bg-green-50 border-2 border-green-500 px-10 py-3.5 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
         >
           Read Now
-        </div>
+        </Link>
       </div>
 
-      {/* Images */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:gap-8">
-        <div className="aspect-w-12 aspect-h-11 rounded-xl">
-          <img
-            loading="lazy"
-            src="/src/assets/images/landingPageImages/rectangle-45@2x.png"
-            className="w-full h-full rounded-xl"
-            alt="Image 1"
-          />
-        </div>
-        <div className="aspect-w-12 aspect-h-11 rounded-xl">
-          <img
-            loading="lazy"
-            src="/src/assets/images/landingPageImages/rectangle-47@2x.png"
-            className="w-full h-full rounded-xl"
-            alt="Image 2"
-          />
-        </div>
-        <div className="aspect-w-12 aspect-h-11 rounded-xl">
-          <img
-            loading="lazy"
-            src="/src/assets/images/landingPageImages/rectangle-46@2x.png"
-            className="w-full h-full rounded-xl"
-            alt="Image 3"
-          />
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5 md:gap-6">
+        {[
+          { src: "/images/landing/rectangle-45@2x.png", alt: "Readers enjoying books" },
+          { src: "/images/landing/rectangle-47@2x.png", alt: "Open book on a desk" },
+          { src: "/images/landing/rectangle-46@2x.png", alt: "Stacked books" },
+        ].map((img) => (
+          <div key={img.src} className="aspect-[12/11] overflow-hidden rounded-xl">
+            <img
+              loading="lazy"
+              src={img.src}
+              alt={img.alt}
+              className="w-full h-full object-cover"
+            />
+          </div>
+        ))}
       </div>
 
-      {/* Secondary Content */}
-      <div className="flex flex-col md:flex-row gap-5 items-center my-5 md:mt-16">
-        <div className="aspect-w-12 aspect-h-11 md:mt-5 rounded-xl overflow-hidden">
+      <div className="flex flex-col md:flex-row gap-8 md:gap-10 items-center mt-16 md:mt-20">
+        <div className="w-full md:w-1/2 aspect-[12/11] overflow-hidden rounded-xl">
           <img
             loading="lazy"
-            src="/src/assets/images/landingPageImages/rectangle-48@2x.png"
-            className="object-cover w-full h-full rounded-xl"
-            alt="Image 4"
+            src="/images/landing/rectangle-48@2x.png"
+            alt="Reader with a book"
+            className="w-full h-full object-cover"
           />
         </div>
-        <div className="flex flex-col justify-start ml-2">
-          <div
-            className="text-4xl md:text-5xl font-bold text-green-500 leading-[72px] mb-5 md:mb-3"
-            style={{
-              width: "100%",
-              maxWidth: "780px",
-              fontSize: "clamp(2rem, 5vw, 3.75rem)", // Responsive font size
-              fontWeight: 700,
-              lineHeight: "1.2",
-              letterSpacing: "0em",
-              textAlign: "left",
-            }}
-          >
+
+        <div className="w-full md:w-1/2 flex flex-col">
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-green-500 leading-tight mb-5">
             <span className="text-black">
-              Access Your Personal Bookstore Online.
+              Read Anywhere, Anytime.
             </span>
             <br />
-            <span className="text-green-500"> Buy Now</span>
-            <span className="text-black">, Read Now!</span>
-          </div>
-          <div className="text-lg md:text-xl font-medium text-neutral-800 leading-7 mb-5 md:mb-12">
-            Embark on a literary journey with our curated collection of books –
-            where every page holds a new adventure and every cover whispers a
-            captivating story.
-          </div>
-          <div
-            className="transition hover:bg-green-600 cursor-pointer text-center text-lg md:text-xl font-semibold text-white bg-green-500 px-4 py-2 rounded-xl"
-            style={{
-              width: "100%",
-              maxWidth: "296px",
-              height: "auto",
-              borderRadius: "10px",
-            }}
+            <span className="text-green-500">Your Library</span>
+            <span className="text-black">, Your Rules.</span>
+          </h2>
+          <p className="text-base md:text-lg text-neutral-800 leading-7 mb-6 md:mb-8">
+            Build your personal bookshelf and dive back in whenever inspiration
+            strikes. Sync your reading across devices and keep every title
+            you love within reach.
+          </p>
+          <Link
+            to="/signup"
+            className="inline-block text-center w-full sm:w-auto sm:min-w-[220px] text-white text-base md:text-lg font-semibold transition hover:bg-green-600 bg-green-500 px-8 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
           >
-            Read Now
-          </div>
+            Get Started
+          </Link>
         </div>
       </div>
-    </div>
+    </section>
   );
 };
