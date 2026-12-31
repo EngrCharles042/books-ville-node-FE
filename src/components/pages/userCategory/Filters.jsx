@@ -1,310 +1,191 @@
 import { useEffect, useState } from "react";
 
-export const Filters = ({setFilterData, setDep}) => {
-    const [filterDep, setFilterDep] = useState(false)
-    const [selectedRating, setSelectedRating] = useState("");
-    const [selectedBudget, setSelectedBudget] = useState("");
-    const [showMore, setShowMore] = useState(false);
-    const [showMore1, setShowMore1] = useState(false);
-    const [showMore2, setShowMore2] = useState(false);
+const GENRES = [
+  { value: "FANTASY", label: "Fantasy" },
+  { value: "ROMANCE", label: "Romance" },
+  { value: "NON_FICTION", label: "Non-fiction" },
+  { value: "ADVENTURE", label: "Adventure" },
+  { value: "HORROR", label: "Horror" },
+  { value: "MUSICAL", label: "Musical" },
+  { value: "SPIRITUAL", label: "Spiritual" },
+];
 
-    const emptyCheckBox = {
-        FANTASY: "",
-        ROMANCE: "",
-        NON_FICTION: "",
-        ADVENTURE: "",
-        HORROR: "",
-        MUSICAL: "",
-        SPIRITUAL: "",
-    }
+const BUDGETS = [
+  { value: 1, label: "Below ₦10,000" },
+  { value: 2, label: "₦10,000 – ₦20,000" },
+  { value: 3, label: "₦20,000 – ₦25,000" },
+  { value: 4, label: "Above ₦25,000" },
+];
 
-    const [formData, setFormData] = useState({
-        FANTASY: "",
-        ROMANCE: "",
-        NON_FICTION: "",
-        ADVENTURE: "",
-        HORROR: "",
-        MUSICAL: "",
-        SPIRITUAL: "",
-    });
+const RATINGS = [
+  { value: 1, label: "1 Star & up" },
+  { value: 2, label: "2 Stars & up" },
+  { value: 3, label: "3 Stars & up" },
+  { value: 4, label: "4 Stars & up" },
+  { value: 5, label: "5 Stars" },
+];
 
-    const handleChange = (e) => {
-        if (e.target.checked === true) {
-            setFormData({ ...formData, [e.target.name]: e.target.name })
-        } else {
-            setFormData({ ...formData, [e.target.name]: "" })
-        }
-    }
+const Chevron = ({ open }) => (
+  <svg
+    className={`w-4 h-4 transition-transform ${open ? "rotate-180" : ""}`}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    aria-hidden="true"
+  >
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+  </svg>
+);
 
-    const handleRadioChange = (value) => {
-        setSelectedRating(value);
-        setFilterDep(!filterDep);
-    }
+const ClearButton = ({ onClick, disabled }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={disabled}
+    className="text-xs font-medium text-red-500 hover:text-red-600 disabled:text-gray-300 disabled:cursor-not-allowed transition focus:outline-none focus:ring-2 focus:ring-red-500 rounded px-1"
+  >
+    clear
+  </button>
+);
 
-    const handleBudgetRadioChange = (value) => {
-        setSelectedBudget(value);
-        setFilterDep(!filterDep);
-    }
+const Section = ({ title, onClear, clearDisabled, children }) => (
+  <div className="py-4 border-b border-gray-100 last:border-b-0">
+    <div className="flex items-center justify-between mb-3">
+      <h3 className="text-base font-semibold text-zinc-900">{title}</h3>
+      {onClear && <ClearButton onClick={onClear} disabled={clearDisabled} />}
+    </div>
+    {children}
+  </div>
+);
 
-    useEffect(() => {
-        const data = {
-            FANTASY: `${formData.FANTASY}`,
-            ROMANCE: `${formData.ROMANCE}`,
-            NON_FICTION: `${formData.NON_FICTION}`,
-            ADVENTURE: `${formData.ADVENTURE}`,
-            HORROR: `${formData.HORROR}`,
-            MUSICAL: `${formData.MUSICAL}`,
-            SPIRITUAL: `${formData.SPIRITUAL}`,
-            rating: `${selectedRating}`,
-            budget: `${selectedBudget}`
-        }
-        console.log(data)
+export const Filters = ({ setFilterData, setDep }) => {
+  const [selectedGenres, setSelectedGenres] = useState({});
+  const [selectedRating, setSelectedRating] = useState("");
+  const [selectedBudget, setSelectedBudget] = useState("");
+  const [showMoreGenres, setShowMoreGenres] = useState(false);
+  const [showMoreBudgets, setShowMoreBudgets] = useState(false);
+  const [showMoreRatings, setShowMoreRatings] = useState(false);
 
-        setFilterData(data);
-
-        setDep();
-    }, [formData, filterDep]);
-
-    return (
-        <form className="justify-center items-stretch bg-white flex max-w-[18rem] flex-col px-8 py-7 rounded-md">
-          <div className="overflow-hidden text-zinc-900 text-ellipsis whitespace-nowrap text-2xl font-bold">
-            Filters
-          </div>
-          <span className="items-stretch flex w-[9.5rem] justify-between gap-0 mt-11">
-            <div className="overflow-hidden text-zinc-900 text-ellipsis whitespace-nowrap text-xl font-semibold grow">
-              Genre
-            </div>
-            <div onClick={() => (setFormData(emptyCheckBox))} className="cursor-pointer hover:bg-red-500 transition px-2 rounded-lg bg-red-400 text-white">
-                clear
-            </div>
-          </span>
-          <span className="items-center flex flex-col justify-between gap-4 mt-6">
-            {renderCheckbox("FANTASY", "Fantasy", formData.FANTASY, handleChange)}
-            {renderCheckbox("ROMANCE", "Romance", formData.ROMANCE, handleChange)}
-            {showMore && (
-              <>
-                {renderCheckbox(
-                  "NON_FICTION",
-                  "Non-fiction",
-                  formData.NON_FICTION,
-                  handleChange,
-                )}
-                {renderCheckbox(
-                  "ADVENTURE",
-                  "Adventure",
-                  formData.ADVENTURE,
-                  handleChange,
-                )}
-                {renderCheckbox("HORROR", "Horror", formData.HORROR, handleChange)}
-                {renderCheckbox(
-                  "MUSICAL",
-                  "Musical",
-                  formData.MUSICAL,
-                  handleChange,
-                )}
-                {renderCheckbox(
-                  "SPIRITUAL",
-                  "Spiritual",
-                  formData.SPIRITUAL,
-                  handleChange,
-                )}
-              </>
-            )}
-          </span>
-          <span className="flex justify-between w-[11rem] gap-1.5 mt-6 pr-4 items-start">
-            <div
-              className="text-emerald-700 text-xl font-semibold cursor-pointer"
-              onClick={() => setShowMore(!showMore)}
-            >
-              {showMore ? "Show less" : "Show more"}
-            </div>
-            <img
-              loading="lazy"
-              src="https://cdn.builder.io/api/v1/image/assets/TEMP/e1d48398ad4121cb80f7750ede868e3621e9cd273fdff222f0d504ddfe13ca4b?"
-              className={`${showMore ? "rotate-180" : ""} aspect-square object-contain object-center w-[25px] overflow-hidden self-stretch shrink-0 max-w-full`}
-            />
-          </span>
-
-          <span className="items-stretch flex w-[9.5rem] justify-between gap-0 mt-11">
-            <div className="overflow-hidden text-zinc-900 text-ellipsis whitespace-nowrap text-xl font-semibold grow">
-              Budget
-            </div>
-            <div onClick={() => (handleBudgetRadioChange(""))} className="cursor-pointer hover:bg-red-500 transition px-2 rounded-lg bg-red-400 text-white">
-                clear
-            </div>
-          </span>
-          <span className="items-center flex flex-col justify-between gap-4 mt-6">
-              {renderRadio(
-                  "<10000",
-                  "budget",
-                  "Below ₦10000",
-                  1,
-                  selectedBudget,
-                  handleBudgetRadioChange,
-              )}
-              {renderRadio(
-                  "₦10000_to_₦20000",
-                  "budget",
-                  "₦10000 - ₦20000",
-                  2,
-                  selectedBudget,
-                  handleBudgetRadioChange,
-              )}
-
-                {showMore2 && (
-                  <>
-                      {renderRadio(
-                          "20000_to_₦25000",
-                          "budget",
-                          "₦20000 - ₦25000",
-                          3,
-                          selectedBudget,
-                          handleBudgetRadioChange,
-                      )}
-                      {renderRadio(
-                          ">25000",
-                          "budget",
-                          "Above ₦25000",
-                          4,
-                          selectedBudget,
-                          handleBudgetRadioChange,
-                      )}
-                  </>
-                )}
-          </span>
-
-          <span className="flex justify-between gap-1.5 mt-6 w-[11rem] pr-4 items-start">
-            <div
-              className="text-emerald-700 text-xl font-semibold cursor-pointer"
-              onClick={() => setShowMore2(!showMore2)}
-            >
-              {showMore2 ? "Show less" : "Show more"}
-            </div>
-            <img
-              loading="lazy"
-              src="https://cdn.builder.io/api/v1/image/assets/TEMP/4197910499d52782dc44b0a553bf1721e90ce574f2353ba8f9bda960049fad0f?"
-              className={`${showMore2 ? "rotate-180" : ""} aspect-square object-contain object-center w-[25px] overflow-hidden self-stretch shrink-0 max-w-full`}
-            />
-          </span>
-
-
-          <span className="items-stretch flex w-[9.5rem] justify-between gap-0 mt-11">
-            <div className="overflow-hidden text-zinc-900 text-ellipsis whitespace-nowrap text-xl font-semibold grow">
-              Rating
-            </div>
-            <div onClick={() => (handleRadioChange(""))} className="cursor-pointer hover:bg-red-500 transition px-2 rounded-lg bg-red-400 text-white">
-                clear
-            </div>
-          </span>
-          <span className="items-center flex flex-col justify-between gap-3 mt-4">
-            {renderRadio(
-              "1_STAR",
-              "starRating",
-              "1 Star",
-              1,
-              selectedRating,
-              handleRadioChange,
-            )}
-            {renderRadio(
-              "2_STARS",
-              "starRating",
-              "2 Stars",
-              2,
-              selectedRating,
-              handleRadioChange,
-            )}
-            {renderRadio(
-              "3_STARS",
-              "starRating",
-              "3 Stars",
-              3,
-              selectedRating,
-              handleRadioChange,
-            )}
-            {showMore1 && (
-              <>
-                {renderRadio(
-                  "4_STARS",
-                  "starRating",
-                  "4 Stars",
-                  4,
-                  selectedRating,
-                  handleRadioChange,
-                )}
-                {renderRadio(
-                  "5_STARS",
-                  "starRating",
-                  "5 Stars",
-                  5,
-                  selectedRating,
-                  handleRadioChange,
-                )}
-              </>
-            )}
-          </span>
-          <span className="flex justify-between gap-1.5 mt-6 w-[11rem] pr-4 items-start">
-            <div
-              className="text-emerald-700 text-xl font-semibold cursor-pointer"
-              onClick={() => setShowMore1(!showMore1)}
-            >
-              {showMore1 ? "Show less" : "Show more"}
-            </div>
-            <img
-              loading="lazy"
-              src="https://cdn.builder.io/api/v1/image/assets/TEMP/1f59782dfb7b3830646a97617a75335d45d1417088b506885c1b4abac4752bc9?"
-              className={`${showMore1 ? "rotate-180" : ""} aspect-square object-contain object-center w-[25px] overflow-hidden self-stretch shrink-0 max-w-full`}
-            />
-          </span>
-        </form>
+  useEffect(() => {
+    const data = GENRES.reduce(
+      (acc, { value }) => {
+        acc[value] = selectedGenres[value] ? value : "";
+        return acc;
+      },
+      { rating: selectedRating === "" ? "" : String(selectedRating), budget: selectedBudget === "" ? "" : String(selectedBudget) },
     );
+    setFilterData(data);
+    setDep();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedGenres, selectedRating, selectedBudget]);
+
+  const toggleGenre = (g) =>
+    setSelectedGenres((s) => ({ ...s, [g]: !s[g] }));
+
+  const genresToShow = showMoreGenres ? GENRES : GENRES.slice(0, 2);
+  const budgetsToShow = showMoreBudgets ? BUDGETS : BUDGETS.slice(0, 2);
+  const ratingsToShow = showMoreRatings ? RATINGS : RATINGS.slice(0, 3);
+
+  const anyGenreSelected = Object.values(selectedGenres).some(Boolean);
+
+  return (
+    <form className="bg-white rounded-lg border border-gray-100 p-5">
+      <div className="text-xl font-bold text-zinc-900 mb-1">Filters</div>
+
+      <Section
+        title="Genre"
+        onClear={() => setSelectedGenres({})}
+        clearDisabled={!anyGenreSelected}
+      >
+        <div className="flex flex-col gap-2">
+          {genresToShow.map((g) => (
+            <label
+              key={g.value}
+              className="flex items-center gap-2 cursor-pointer text-sm text-zinc-900 hover:text-green-700 transition"
+            >
+              <input
+                type="checkbox"
+                checked={!!selectedGenres[g.value]}
+                onChange={() => toggleGenre(g.value)}
+                className="w-4 h-4 accent-green-500 cursor-pointer"
+              />
+              {g.label}
+            </label>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowMoreGenres((v) => !v)}
+          className="mt-3 flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:text-emerald-800 transition focus:outline-none focus:ring-2 focus:ring-green-500 rounded"
+        >
+          {showMoreGenres ? "Show less" : "Show more"}
+          <Chevron open={showMoreGenres} />
+        </button>
+      </Section>
+
+      <Section
+        title="Budget"
+        onClear={() => setSelectedBudget("")}
+        clearDisabled={selectedBudget === ""}
+      >
+        <div className="flex flex-col gap-2">
+          {budgetsToShow.map((b) => (
+            <label
+              key={b.value}
+              className="flex items-center gap-2 cursor-pointer text-sm text-zinc-900 hover:text-green-700 transition"
+            >
+              <input
+                type="radio"
+                name="budget"
+                checked={selectedBudget === b.value}
+                onChange={() => setSelectedBudget(b.value)}
+                className="w-4 h-4 accent-green-500 cursor-pointer"
+              />
+              {b.label}
+            </label>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowMoreBudgets((v) => !v)}
+          className="mt-3 flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:text-emerald-800 transition focus:outline-none focus:ring-2 focus:ring-green-500 rounded"
+        >
+          {showMoreBudgets ? "Show less" : "Show more"}
+          <Chevron open={showMoreBudgets} />
+        </button>
+      </Section>
+
+      <Section
+        title="Rating"
+        onClear={() => setSelectedRating("")}
+        clearDisabled={selectedRating === ""}
+      >
+        <div className="flex flex-col gap-2">
+          {ratingsToShow.map((r) => (
+            <label
+              key={r.value}
+              className="flex items-center gap-2 cursor-pointer text-sm text-zinc-900 hover:text-green-700 transition"
+            >
+              <input
+                type="radio"
+                name="rating"
+                checked={selectedRating === r.value}
+                onChange={() => setSelectedRating(r.value)}
+                className="w-4 h-4 accent-green-500 cursor-pointer"
+              />
+              {r.label}
+            </label>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowMoreRatings((v) => !v)}
+          className="mt-3 flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:text-emerald-800 transition focus:outline-none focus:ring-2 focus:ring-green-500 rounded"
+        >
+          {showMoreRatings ? "Show less" : "Show more"}
+          <Chevron open={showMoreRatings} />
+        </button>
+      </Section>
+    </form>
+  );
 };
-
-const renderCheckbox = (inputName, label, value, onChange) => (
-  <div className="items-stretch flex w-full justify-between gap-2">
-    <input
-      type="checkbox"
-      id={inputName}
-      name={inputName}
-      checked={value}
-      onChange={onChange}
-      className="aspect-[0.75] object-contain object-center w-[15px] overflow-hidden shrink-0 max-w-full bg-green-500 cursor-pointer"
-    />
-    <label
-      htmlFor={inputName}
-      className="overflow-hidden text-xl text-zinc-900 text-ellipsis whitespace-nowrap self-stretch grow cursor-pointer"
-      onClick={(e) => {
-        e.preventDefault();
-        onChange({ target: { checked: !value, name: inputName } });
-      }}
-    >
-      {label}
-    </label>
-  </div>
-);
-
-const renderRadio = (
-  inputId,
-  inputName,
-  label,
-  value,
-  selectedValue,
-  handleRadioChange,
-) => (
-  <div className="items-stretch flex w-full justify-between gap-2">
-    <input
-      type="radio"
-      id={inputId}
-      name={inputName}
-      value={value}
-      checked={selectedValue === value}
-      onChange={() => handleRadioChange(value)}
-      className="aspect-[0.75] object-contain object-center w-[15px] overflow-hidden shrink-0 max-w-full bg-green-500 cursor-pointer"
-    />
-    <label
-      htmlFor={inputId}
-      className="overflow-hidden text-zinc-900 text-ellipsis whitespace-nowrap text-xl self-stretch grow cursor-pointer"
-    >
-      {label}
-    </label>
-  </div>
-);

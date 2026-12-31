@@ -1,336 +1,219 @@
-import { Filters } from "./Filters.jsx";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "../../../api/axios.jsx";
 import { BookDisplayCard } from "./comps/BookDisplayCard.jsx";
+import { Filters } from "./Filters.jsx";
+
+const BUDGET_RANGES = {
+  "1": (p) => p < 10000,
+  "2": (p) => p >= 10000 && p < 20000,
+  "3": (p) => p >= 20000 && p < 25000,
+  "4": (p) => p >= 25000,
+};
+
+const emptyFilters = () => ({
+  FANTASY: "",
+  ROMANCE: "",
+  NON_FICTION: "",
+  ADVENTURE: "",
+  HORROR: "",
+  MUSICAL: "",
+  SPIRITUAL: "",
+  rating: "",
+  budget: "",
+});
 
 export const UserCategoryPage = () => {
-  const [dep, setDep] = useState(false);
-
-  const [isLast, setIsLast] = useState(false);
-
   const [page, setPage] = useState(0);
-
+  const [isLast, setIsLast] = useState(false);
+  const [filterData, setFilterData] = useState(emptyFilters);
   const [books, setBooks] = useState([]);
+  const [status, setStatus] = useState("loading");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const latestReqRef = useRef(0);
 
-  const [filterData, setFilterData] = useState({
-    FANTASY: "",
-    ROMANCE: "",
-    NON_FICTION: "",
-    ADVENTURE: "",
-    HORROR: "",
-    MUSICAL: "",
-    SPIRITUAL: "",
-    rating: "",
-    budget: "",
-  });
+  const activeGenres = useMemo(
+    () =>
+      ["FANTASY", "ROMANCE", "NON_FICTION", "ADVENTURE", "HORROR", "MUSICAL", "SPIRITUAL"]
+        .filter((g) => filterData[g]),
+    [filterData],
+  );
+  const hasBudget = Boolean(filterData.budget);
+  const hasRating = Boolean(filterData.rating);
+  const hasGenre = activeGenres.length > 0;
 
   useEffect(() => {
-    const url1 = `/book/books?pageNo=${page}`;
-    const url2 = `/book/filter?genre=${filterData?.FANTASY}&genre2=${filterData?.ROMANCE}&genre3=${filterData?.NON_FICTION}&genre4=${filterData?.ADVENTURE}&genre5=${filterData?.HORROR}&genre6=${filterData?.MUSICAL}&genre7=${filterData?.SPIRITUAL}`;
-    const rateUrl = `/filter/books/rating?rating=${filterData?.rating}`;
+    setPage(0);
+  }, [filterData]);
 
-    if (
-      filterData?.FANTASY.length === 0 &&
-      filterData?.ROMANCE.length === 0 &&
-      filterData?.NON_FICTION.length === 0 &&
-      filterData?.ADVENTURE.length === 0 &&
-      filterData?.HORROR.length === 0 &&
-      filterData?.MUSICAL.length === 0 &&
-      filterData?.SPIRITUAL.length === 0 &&
-      filterData?.rating.length === 0 &&
-      filterData?.budget.length === 0
-    ) {
-      const loadBooks = async () => {
-        const response = await axios.get(`${url1}`);
+  useEffect(() => {
+    setStatus("loading");
+    const token = ++latestReqRef.current;
 
-        setBooks(response.data.responseData.content);
-        setIsLast(response.data.responseData.last);
-      };
+    const run = async () => {
+      try {
+        let items = [];
+        let last = true;
 
-      loadBooks();
-    } else if (
-      filterData?.FANTASY.length === 0 &&
-      filterData?.ROMANCE.length === 0 &&
-      filterData?.NON_FICTION.length === 0 &&
-      filterData?.ADVENTURE.length === 0 &&
-      filterData?.HORROR.length === 0 &&
-      filterData?.MUSICAL.length === 0 &&
-      filterData?.SPIRITUAL.length === 0 &&
-      filterData?.budget.length === 0 &&
-      filterData?.rating.length !== 0
-    ) {
-      const loadRateFilteredBooks = async () => {
-        const response = await axios.get(`${rateUrl}`);
-
-        setBooks(response.data.responseData.content);
-        setIsLast(response.data.responseData.last);
-      };
-
-      loadRateFilteredBooks();
-    } else if (
-      filterData?.FANTASY.length === 0 &&
-      filterData?.ROMANCE.length === 0 &&
-      filterData?.NON_FICTION.length === 0 &&
-      filterData?.ADVENTURE.length === 0 &&
-      filterData?.HORROR.length === 0 &&
-      filterData?.MUSICAL.length === 0 &&
-      filterData?.SPIRITUAL.length === 0 &&
-      filterData?.rating.length === 0 &&
-      filterData?.budget.length !== 0
-    ) {
-      const loadRateFilteredBooks = async () => {
-        const response = await axios.get("/book");
-
-        if (filterData?.budget === "1") {
-          setBooks(
-            response.data.responseData.filter((book) => book.price < 10000),
+        if (!hasGenre && !hasBudget && !hasRating) {
+          const res = await axios.get(`/book/books?pageNo=${page}&pageSize=10`);
+          items = res.data?.responseData?.content ?? [];
+          last = Boolean(res.data?.responseData?.last);
+        } else if (hasGenre) {
+          const params = activeGenres
+            .map((g, i) => `${i === 0 ? "genre" : `genre${i + 1}`}=${encodeURIComponent(g)}`)
+            .join("&");
+          const res = await axios.get(`/book/filter?${params}`);
+          items = res.data?.responseData ?? [];
+        } else if (hasRating && !hasBudget) {
+          const res = await axios.get(
+            `/filter/books/rating?rating=${encodeURIComponent(filterData.rating)}`,
           );
-        } else if (filterData?.budget === "2") {
-          setBooks(
-            response.data.responseData.filter(
-              (book) => book.price >= 10000 && book.price < 20000,
-            ),
-          );
-        } else if (filterData?.budget === "3") {
-          setBooks(
-            response.data.responseData.filter(
-              (book) => book.price >= 20000 && book.price < 25000,
-            ),
-          );
+          items = res.data?.responseData?.content ?? res.data?.responseData ?? [];
         } else {
-          setBooks(
-            response.data.responseData.filter((book) => book.price >= 25000),
-          );
+          const res = await axios.get("/book");
+          items = res.data?.responseData ?? [];
         }
-      };
 
-      loadRateFilteredBooks();
-    } else if (
-      filterData?.FANTASY.length === 0 &&
-      filterData?.ROMANCE.length === 0 &&
-      filterData?.NON_FICTION.length === 0 &&
-      filterData?.ADVENTURE.length === 0 &&
-      filterData?.HORROR.length === 0 &&
-      filterData?.MUSICAL.length === 0 &&
-      filterData?.SPIRITUAL.length === 0 &&
-      filterData?.rating.length !== 0 &&
-      filterData?.budget.length !== 0
-    ) {
-      const loadRateFilteredBooks = async () => {
-        const response = await axios.get("/book");
-
-        if (filterData?.budget === "1") {
-          setBooks(
-            response.data.responseData.filter(
-              (book) => book.price < 10000 && book.rating == filterData?.rating,
-            ),
-          );
-        } else if (filterData?.budget === "2") {
-          setBooks(
-            response.data.responseData.filter(
-              (book) =>
-                book.price >= 10000 &&
-                book.price < 20000 &&
-                book.rating == filterData?.rating,
-            ),
-          );
-        } else if (filterData?.budget === "3") {
-          setBooks(
-            response.data.responseData.filter(
-              (book) =>
-                book.price >= 20000 &&
-                book.price < 25000 &&
-                book.rating == filterData?.rating,
-            ),
-          );
-        } else {
-          setBooks(
-            response.data.responseData.filter(
-              (book) =>
-                book.price >= 25000 && book.rating == filterData?.rating,
-            ),
-          );
+        if (hasBudget) {
+          const matches = BUDGET_RANGES[filterData.budget] || (() => true);
+          items = items.filter((b) => matches(Number(b.price)));
         }
-      };
+        if (hasRating && (hasGenre || hasBudget)) {
+          const r = Number(filterData.rating);
+          items = items.filter((b) => Number(b.rating) >= r);
+        }
 
-      loadRateFilteredBooks();
-    } else {
-      if (filterData?.rating.length !== 0 && filterData?.budget.length !== 0) {
-        const loadBooksFilteredWithRating = async () => {
-          const response = await axios.get(`${url2}`);
-
-          if (filterData?.budget === "1") {
-            setBooks(
-              response.data.responseData.filter(
-                (book) =>
-                  book.price < 10000 && book.rating == filterData?.rating,
-              ),
-            );
-          } else if (filterData?.budget === "2") {
-            setBooks(
-              response.data.responseData.filter(
-                (book) =>
-                  book.price >= 10000 &&
-                  book.price < 20000 &&
-                  book.rating == filterData?.rating,
-              ),
-            );
-          } else if (filterData?.budget === "3") {
-            setBooks(
-              response.data.responseData.filter(
-                (book) =>
-                  book.price >= 20000 &&
-                  book.price < 25000 &&
-                  book.rating == filterData?.rating,
-              ),
-            );
-          } else {
-            setBooks(
-              response.data.responseData.filter(
-                (book) =>
-                  book.price >= 25000 && book.rating == filterData?.rating,
-              ),
-            );
-          }
-        };
-
-        loadBooksFilteredWithRating();
-      } else if (filterData?.rating.length !== 0) {
-        const loadBooksFilteredWithRating = async () => {
-          const response = await axios.get(`${url2}`);
-
-          setBooks(
-            response.data.responseData.filter(
-              (book) => book.rating == filterData?.rating,
-            ),
-          );
-        };
-
-        loadBooksFilteredWithRating();
-      } else if (filterData?.budget.length !== 0) {
-        const loadBooksFilteredWithRating = async () => {
-          const response = await axios.get(`${url2}`);
-
-          if (filterData?.budget === "1") {
-            setBooks(
-              response.data.responseData.filter((book) => book.price < 10000),
-            );
-          } else if (filterData?.budget === "2") {
-            setBooks(
-              response.data.responseData.filter(
-                (book) => book.price >= 10000 && book.price < 20000,
-              ),
-            );
-          } else if (filterData?.budget === "3") {
-            setBooks(
-              response.data.responseData.filter(
-                (book) => book.price >= 20000 && book.price < 25000,
-              ),
-            );
-          } else {
-            setBooks(
-              response.data.responseData.filter((book) => book.price >= 25000),
-            );
-          }
-        };
-
-        loadBooksFilteredWithRating();
-      } else {
-        const loadBooksFiltered = async () => {
-          const response = await axios.get(`${url2}`);
-
-          setBooks(response.data.responseData);
-        };
-
-        loadBooksFiltered();
+        if (token !== latestReqRef.current) return;
+        setBooks(items);
+        setIsLast(last);
+        setStatus("ready");
+      } catch {
+        if (token !== latestReqRef.current) return;
+        setStatus("error");
       }
-    }
-  }, [page, dep]);
+    };
 
-  const nextPage = () => {
-    if (!isLast) {
-      setPage(page + 1);
-    }
-  };
+    run();
+  }, [page, filterData, hasBudget, hasGenre, hasRating, activeGenres]);
 
-  const prevPage = () => {
-    if (page > 0) {
-      setPage(page - 1);
-    }
-  };
+  const refresh = () => latestReqRef.current && setStatus((s) => s);
 
   return (
-    <div className="bg-white mt-[3.6rem] flex flex-col items-stretch h-fit overflow-hidden max-md:mt-40">
-      <div className="flex w-full flex-col items-stretch px-16 max-md:max-w-full max-md:mt-10 max-md:px-5">
-        <div className="text-black text-6xl mb-[1rem] w-fit font-bold leading-[81.2px] tracking-tight max-md:text-4xl">
+    <div className="container mx-auto max-w-7xl px-4 lg:px-6 py-6 md:py-10">
+      <div className="flex items-end justify-between gap-4 mb-6 md:mb-10 flex-wrap">
+        <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-black tracking-tight">
           Explore all Deals
-        </div>
-        <div className="max-md:max-w-full">
-          <div className="gap-5 flex max-md:flex-col max-md:items-stretch max-md:gap-0">
-            <div className="max-h-[38rem] overflow-auto h-fit flex flex-col items-stretch w-[22%] max-md:w-full max-md:ml-0">
-              <Filters
-                setFilterData={setFilterData}
-                setDep={() => setDep(!dep)}
-              />
-            </div>
+        </h1>
+        <button
+          type="button"
+          onClick={() => setFiltersOpen(true)}
+          className="lg:hidden flex items-center gap-2 px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium text-black hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-green-500"
+        >
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+          </svg>
+          Filters
+        </button>
+      </div>
 
-            <div className="flex flex-col h-[75vh] overflow-auto items-stretch w-[78%] ml-5 max-md:w-full max-md:ml-0">
-              <div className="flex grow flex-col max-md:max-w-full max-md:mt-5">
-                <div className="items-stretch flex w-[66px] max-w-full gap-2 mr-28 self-end max-md:mr-2.5">
-                  <img
-                    loading="lazy"
-                    src="https://cdn.builder.io/api/v1/image/assets/TEMP/a201f9390a9c08c0bc5f61c075ba5ff03858958083aa5dd21ae172881481277c?"
-                    className="aspect-square object-contain object-center w-full overflow-hidden shrink-0 flex-1"
-                  />
-                  <img
-                    loading="lazy"
-                    src="https://cdn.builder.io/api/v1/image/assets/TEMP/ccdaccc5c0abec7567e5d2b41ef8ad8064ea019014d0bb446df45ca0ec70abc1?"
-                    className="aspect-square object-contain object-center w-full overflow-hidden shrink-0 flex-1"
-                  />
-                </div>
+      <div className="grid grid-cols-1 lg:grid-cols-[18rem_1fr] gap-6 lg:gap-8">
+        <aside className="hidden lg:block">
+          <div className="sticky top-24">
+            <Filters setFilterData={setFilterData} setDep={refresh} />
+          </div>
+        </aside>
 
-                <>
-                  {books.map((book) => (
-                    <BookDisplayCard key={book.id} book={book} />
-                  ))}
-                </>
-
-                {books.length > 0 && books.length === 5 && (
-                  <div className="flex gap-4 justify-end mb-5">
-                    <button
-                      onClick={prevPage}
-                      className="flex hover:bg-red-500 py-1 w-[8rem] transition items-center gap-2 border border-black rounded-lg px-4 justify-center"
-                    >
-                      <div>
-                        <img
-                          loading="lazy"
-                          src="https://cdn.builder.io/api/v1/image/assets/TEMP/1d7dd83f57cf0f0d55ac4589528b86a4f6e45a046fbd6c7d18b6110dd0c11edb?"
-                          className="aspect-square object-contain object-center w-6 overflow-hidden shrink-0 max-w-full"
-                        />
-                      </div>
-                      <p>Back</p>
-                    </button>
-
-                    <button
-                      onClick={nextPage}
-                      className="flex items-center hover:bg-green-500 py-1 w-[8rem] transition gap-2 border border-black rounded-lg px-4 justify-center"
-                    >
-                      <p>Next</p>
-                      <div>
-                        <img
-                          loading="lazy"
-                          src="https://cdn.builder.io/api/v1/image/assets/TEMP/1d7dd83f57cf0f0d55ac4589528b86a4f6e45a046fbd6c7d18b6110dd0c11edb?"
-                          className="aspect-square object-contain rotate-180 object-center w-6 overflow-hidden shrink-0 max-w-full"
-                        />
-                      </div>
-                    </button>
+        <section>
+          {status === "loading" && (
+            <div className="flex flex-col gap-5">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="flex gap-4 py-5 border-b border-zinc-100 animate-pulse">
+                  <div className="w-32 h-48 bg-gray-200 rounded-md" />
+                  <div className="flex-1 flex flex-col gap-3">
+                    <div className="h-5 bg-gray-200 rounded w-2/3" />
+                    <div className="h-3 bg-gray-200 rounded w-1/3" />
+                    <div className="h-3 bg-gray-200 rounded w-full" />
+                    <div className="h-3 bg-gray-200 rounded w-5/6" />
                   </div>
-                )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {status === "error" && (
+            <div className="py-20 text-center text-neutral-500">
+              Couldn't load books. Please try again later.
+            </div>
+          )}
+
+          {status === "ready" && books.length === 0 && (
+            <div className="py-20 text-center text-neutral-500">
+              No books match your filters.
+            </div>
+          )}
+
+          {status === "ready" && books.length > 0 && (
+            <>
+              <div className="flex flex-col">
+                {books.map((book) => (
+                  <BookDisplayCard key={book.id} book={book} />
+                ))}
               </div>
+
+              {!hasGenre && !hasRating && !hasBudget && (page > 0 || !isLast) && (
+                <div className="flex gap-3 justify-end mt-6 mb-2">
+                  <button
+                    type="button"
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    disabled={page === 0}
+                    className="px-4 py-2 border border-gray-300 rounded-lg text-sm hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-green-500 transition"
+                  >
+                    ← Previous
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPage((p) => p + 1)}
+                    disabled={isLast}
+                    className="px-4 py-2 border border-gray-300 rounded-lg text-sm hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-green-500 transition"
+                  >
+                    Next →
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+
+      {filtersOpen && (
+        <div
+          className="lg:hidden fixed inset-0 z-[90] bg-black/50"
+          onClick={() => setFiltersOpen(false)}
+          aria-hidden="true"
+        >
+          <div
+            className="absolute right-0 top-0 h-full w-full max-w-xs bg-white shadow-xl overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between p-4 border-b border-gray-100 sticky top-0 bg-white">
+              <div className="text-lg font-semibold">Filters</div>
+              <button
+                type="button"
+                onClick={() => setFiltersOpen(false)}
+                className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
+                aria-label="Close filters"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div className="p-4">
+              <Filters setFilterData={setFilterData} setDep={refresh} />
             </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

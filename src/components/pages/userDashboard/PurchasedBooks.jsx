@@ -1,8 +1,11 @@
-import { useNavigate } from "react-router-dom";
-import { DownloadBookModal } from "./DownloadBookModal.jsx";
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Modal from "react-modal";
 import axios from "../../../api/axios.jsx";
+import { useData } from "../../../hooks/useData.js";
+import { BookRow } from "./BookRow.jsx";
+import { DownloadBookModal } from "./DownloadBookModal.jsx";
+import { GoBackButton, Pagination } from "./Pagination.jsx";
 
 export const PurchasedBooks = ({
   handleStatus,
@@ -10,289 +13,212 @@ export const PurchasedBooks = ({
   setStatusMessage,
   setStatusColor,
 }) => {
+  const navigate = useNavigate();
+  const { userData } = useData();
+
   const enableStatus = (title, message, color) => {
-    handleStatus();
     setStatusTitle(title);
     setStatusMessage(message);
     setStatusColor(color);
+    handleStatus();
   };
-
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedBookId, setSelectedBookId] = useState(null);
-  const [selectedBookTitle, setSelectedBookTitle] = useState(null); // Add selectedBookTitle state
-
-  const handleDownloadClick = (id, bookTitle) => {
-    setSelectedBookId(id);
-    setSelectedBookTitle(bookTitle); // Set selected book title
-    setIsModalOpen(true);
-  };
-
-  const handleCloseModal = () => {
-    setIsModalOpen(false);
-  };
-
-  const navigate = useNavigate();
-
-  const [isLast, setIsLast] = useState(false);
 
   const [page, setPage] = useState(0);
-
+  const [isLast, setIsLast] = useState(false);
   const [purchasedBooks, setPurchasedBooks] = useState([]);
-
-  const handleDownloadBook = async () => {
-    if (!selectedBookId || !selectedBookTitle) {
-      return;
-    }
-    try {
-      const response = await axios.get(
-        `/book/download?book_id=${selectedBookId}`,
-        {
-          responseType: "blob",
-          headers: {
-            Authorization: `Bearer ${JSON.parse(localStorage.getItem("userData")).accessToken}`,
-          },
-        },
-      );
-
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement("a");
-      link.href = url;
-      link.setAttribute("download", `${selectedBookTitle}.pdf`);
-      document.body.appendChild(link);
-      link.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(link);
-
-      enableStatus(
-        "Download Successful",
-        "Book has been downloaded successfully",
-        "bg-green-600",
-      );
-    } catch (error) {
-      enableStatus(
-        "Oops!",
-        "Something went wrong, please try again",
-        "bg-red-600",
-      );
-    }
-  };
-
-  const handleReadOnlineClick = async (bookId) => {
-    try {
-      const response = await fetch(
-        `http://localhost:8080/api/v1/book/download?book_id=${bookId}`,
-        {
-          headers: {
-            Authorization: `Bearer ${JSON.parse(localStorage.getItem("userData")).accessToken}`,
-          },
-        },
-      );
-
-      // Check if the response is successful
-      if (response.ok) {
-        // Get the blob content from the response
-        const blob = await response.blob();
-
-        // Create a blob URL for the PDF content
-        const pdfUrl = URL.createObjectURL(blob);
-
-        // Open a new tab with the PDF viewer
-        const newWindow = window.open(pdfUrl, "_blank");
-
-        // Handle success message or other logic if needed
-        enableStatus(
-          "Book Opened for Reading",
-          "Book is now open for reading online",
-          "bg-green-600",
-        );
-      } else {
-        // Handle error response
-        enableStatus(
-          "Oops!",
-          "Something went wrong, please try again",
-          "bg-red-600",
-        );
-      }
-    } catch (error) {
-      console.error("Error fetching book content:", error);
-      // Handle fetch error
-      enableStatus(
-        "Oops!",
-        "Something went wrong, please try again",
-        "bg-red-600",
-      );
-    }
-  };
-
-  const nextPage = () => {
-    if (!isLast) {
-      setPage(page + 1);
-    }
-  };
-
-  const prevPage = () => {
-    if (page > 0) {
-      setPage(page - 1);
-    }
-  };
-
-  const goBack = () => {
-    navigate(-1);
-  };
+  const [status, setStatus] = useState("loading");
+  const [modalBook, setModalBook] = useState(null);
+  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
+    if (!userData?.accessToken) return;
+    let cancelled = false;
+    setStatus("loading");
+
+    axios
+      .get(`/book/purchased?sortDir=desc&pageNo=${page}`, {
+        headers: { Authorization: `Bearer ${userData.accessToken}` },
+      })
+      .then((res) => {
+        if (cancelled) return;
+        setPurchasedBooks(res.data?.responseData?.content ?? []);
+        setIsLast(Boolean(res.data?.responseData?.last));
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("error");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [page, userData?.accessToken]);
+
+  const fetchBookBlob = async (bookId) => {
+    const res = await axios.get(`/book/download?book_id=${bookId}`, {
+      responseType: "blob",
+      headers: { Authorization: `Bearer ${userData.accessToken}` },
+    });
+    return new Blob([res.data], { type: "application/pdf" });
+  };
+
+  const handleDownload = async () => {
+    if (!modalBook) return;
+    setDownloading(true);
     try {
-      const getPurchasedBooks = async () => {
-        const response = await axios.get(
-          `/book/purchased?sortDir=desc&pageNo=${page}`,
-          {
-            headers: {
-              Authorization: `Bearer ${JSON.parse(localStorage.getItem("userData")).accessToken}`,
-            },
-          },
-        );
-
-        setIsLast(response.data.responseData.last);
-        setPurchasedBooks(response.data.responseData.content);
-      };
-
-      getPurchasedBooks();
-    } catch (error) {
-      console.error("Error fetching purchased books:", error);
+      const blob = await fetchBookBlob(modalBook.id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", `${modalBook.bookTitle || "book"}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setModalBook(null);
+      enableStatus(
+        "Download Successful",
+        "Your book has been downloaded.",
+        "bg-green-600",
+      );
+    } catch {
+      enableStatus(
+        "Oops!",
+        "Couldn't download that book. Please try again.",
+        "bg-red-600",
+      );
+    } finally {
+      setDownloading(false);
     }
-  }, [page]);
+  };
+
+  const handleReadOnline = async (book) => {
+    try {
+      const blob = await fetchBookBlob(book.id);
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch {
+      enableStatus(
+        "Oops!",
+        "Couldn't open that book. Please try again.",
+        "bg-red-600",
+      );
+    }
+  };
 
   return (
-    <div className="bg-white flex flex-col items-stretch mt-10 pr-2 pb-12 max-md:mt-40">
-      <span className="self-start flex w-full max-w-[1010px] flex-col mt-5 ml-20 mb-40 max-md:max-w-full max-md:mb-10">
-        <span
-          onClick={goBack}
-          className="hover:scale-105 transition cursor-pointer items-stretch flex gap-2 self-start"
-        >
-          <img
-            loading="lazy"
-            src="https://cdn.builder.io/api/v1/image/assets/TEMP/1d7dd83f57cf0f0d55ac4589528b86a4f6e45a046fbd6c7d18b6110dd0c11edb?"
-            className="aspect-square object-contain object-center w-6 overflow-hidden shrink-0 max-w-full"
-          />
+    <div className="container mx-auto max-w-5xl px-4 lg:px-6 py-6 md:py-10">
+      <GoBackButton onClick={() => navigate(-1)} />
 
-          <div className="text-gray-900 text-base font-semibold leading-6 tracking-normal grow whitespace-nowrap self-start">
-            Go back
-          </div>
-        </span>
-        <div className="text-black text-2xl font-semibold leading-8 self-stretch mt-10 max-md:max-w-full">
-          MY PURCHASED BOOKS
-        </div>
+      <h1 className="text-2xl md:text-3xl font-bold text-black mt-6 mb-6 tracking-wide">
+        My Purchased Books
+      </h1>
 
-        {purchasedBooks.map((book) => (
-          <div className="self-stretch mt-6 max-md:max-w-full" key={book.id}>
-            <div className="gap-5 flex max-md:flex-col max-md:items-stretch max-md:gap-0">
-              <div className="flex flex-col items-stretch w-1/5 max-md:w-full max-md:ml-0">
-                <img
-                  loading="lazy"
-                  src={book?.bookCover}
-                  className="aspect-[0.73] object-contain object-center w-[202px] shadow-lg overflow-hidden shrink-0 max-w-full grow max-md:mt-3"
-                  alt={`Cover of ${book?.bookTitle}`}
-                />
-              </div>
-              <div className="flex flex-col items-stretch w-4/5 max-md:w-full max-md:ml-0">
-                <span className="flex grow flex-col max-md:max-w-full max-md:mt-3">
-                  <div className="text-neutral-800 text-2xl font-semibold leading-8 self-stretch max-md:max-w-full">
-                    {book?.bookTitle}
-                  </div>
-                  <div className="text-neutral-500 text-sm leading-5 self-stretch mt-2 max-md:max-w-full">
-                    by {book?.author}
-                  </div>
-                  <div className="text-black text-sm leading-5 self-stretch mt-2 max-md:max-w-full">
-                    {book?.description}
-                  </div>
-                  <span className="items-stretch flex gap-3 mt-2 pr-9 self-start max-md:pr-5">
-                    <div className="text-neutral-500 text-sm leading-5 grow whitespace-nowrap">
-                      {book?.genre}
-                    </div>
-                  </span>
-                  <div className="text-neutral-800 text-base font-bold leading-6 self-stretch mt-2 max-md:max-w-full">
-                    N {book?.price}
-                  </div>
-                  <div className="flex gap-2.5 mt-6 self-start items-start max-md:max-w-full max-md:flex-wrap">
-                    <span
-                      className="hover:bg-green-600 hover:text-white cursor-pointer text-green-600 text-base font-medium leading-5 uppercase justify-center items-stretch bg-white grow px-8 py-5 rounded-md border-[1.145px] border-solid border-green-600 max-md:px-5"
-                      onClick={() =>
-                        handleDownloadClick(book.id, book.bookTitle)
-                      }
-                    >
-                      DOWNLOAD now
-                    </span>
-                    <Modal
-                      isOpen={isModalOpen}
-                      onRequestClose={handleCloseModal}
-                      style={{
-                        overlay: {
-                          backgroundColor: "rgba(0, 0, 0, 0.5)",
-                          zIndex: 1000,
-                        },
-                        content: {
-                          maxWidth: "400px",
-                          maxHeight: "500px",
-                          margin: "auto",
-                          background: "white",
-                          borderRadius: "8px",
-                          padding: "20px",
-                        },
-                      }}
-                    >
-                      <DownloadBookModal
-                        onCancel={handleCloseModal}
-                        onContinue={handleDownloadBook}
-                      />
-                    </Modal>
-                    <a
-                      href="#"
-                      onClick={() => handleReadOnlineClick(book.id)}
-                      className="hover:bg-green-600 hover:text-white cursor-pointer text-green-600 text-base font-medium leading-5 uppercase justify-center items-stretch self-stretch grow px-12 py-5 rounded-md border-[1.174px] border-solid border-green-600 max-md:px-5"
-                    >
-                      READ ONLINE
-                    </a>
-                  </div>
-                </span>
+      {status === "loading" && (
+        <div className="flex flex-col gap-5">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="flex gap-4 py-5 border-b border-zinc-100 animate-pulse">
+              <div className="w-32 h-48 bg-gray-200 rounded-md" />
+              <div className="flex-1 flex flex-col gap-3">
+                <div className="h-5 bg-gray-200 rounded w-2/3" />
+                <div className="h-3 bg-gray-200 rounded w-1/3" />
+                <div className="h-3 bg-gray-200 rounded w-full" />
+                <div className="h-3 bg-gray-200 rounded w-5/6" />
               </div>
             </div>
-          </div>
-        ))}
-      </span>
+          ))}
+        </div>
+      )}
 
-      <div className="self-stretch max-md:max-w-full">
-        {purchasedBooks.length > 0 && (
-          <div className="flex gap-4 justify-end">
-            <button
-              onClick={prevPage}
-              className="flex hover:bg-red-500 py-1 w-[8rem] transition items-center gap-2 border border-black rounded-lg px-4 justify-center"
-            >
-              <div>
-                <img
-                  loading="lazy"
-                  src="https://cdn.builder.io/api/v1/image/assets/TEMP/1d7dd83f57cf0f0d55ac4589528b86a4f6e45a046fbd6c7d18b6110dd0c11edb?"
-                  className="aspect-square object-contain object-center w-6 overflow-hidden shrink-0 max-w-full"
-                />
-              </div>
-              <p>Back</p>
-            </button>
+      {status === "error" && (
+        <div className="py-20 text-center text-neutral-500">
+          Couldn't load your purchased books. Please try again.
+        </div>
+      )}
 
-            <button
-              onClick={nextPage}
-              className="flex items-center hover:bg-green-500 py-1 w-[8rem] transition gap-2 border border-black rounded-lg px-4 justify-center"
-            >
-              <p>Next</p>
-              <div>
-                <img
-                  loading="lazy"
-                  src="https://cdn.builder.io/api/v1/image/assets/TEMP/1d7dd83f57cf0f0d55ac4589528b86a4f6e45a046fbd6c7d18b6110dd0c11edb?"
-                  className="aspect-square object-contain rotate-180 object-center w-6 overflow-hidden shrink-0 max-w-full"
-                />
-              </div>
-            </button>
+      {status === "ready" && purchasedBooks.length === 0 && (
+        <div className="py-20 text-center text-neutral-500">
+          You haven't purchased any books yet.
+        </div>
+      )}
+
+      {status === "ready" && purchasedBooks.length > 0 && (
+        <>
+          <div className="flex flex-col">
+            {purchasedBooks.map((book) => (
+              <BookRow
+                key={book.id}
+                book={book}
+                actions={
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setModalBook(book)}
+                      className="px-6 py-2.5 text-sm font-medium uppercase text-green-600 border border-green-600 rounded-md hover:bg-green-600 hover:text-white transition focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+                    >
+                      Download
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReadOnline(book)}
+                      className="px-6 py-2.5 text-sm font-medium uppercase text-green-600 border border-green-600 rounded-md hover:bg-green-600 hover:text-white transition focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+                    >
+                      Read Online
+                    </button>
+                  </>
+                }
+              />
+            ))}
           </div>
-        )}
-      </div>
+          <Pagination
+            page={page}
+            isLast={isLast}
+            onPrev={() => setPage((p) => Math.max(0, p - 1))}
+            onNext={() => setPage((p) => p + 1)}
+          />
+        </>
+      )}
+
+      <Modal
+        isOpen={Boolean(modalBook)}
+        onRequestClose={() => !downloading && setModalBook(null)}
+        ariaHideApp={false}
+        style={{
+          overlay: {
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(0, 0, 0, 0.5)",
+            zIndex: 1000,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "1rem",
+          },
+          content: {
+            position: "relative",
+            inset: "auto",
+            top: "auto",
+            left: "auto",
+            right: "auto",
+            bottom: "auto",
+            width: "100%",
+            maxWidth: "26rem",
+            background: "white",
+            borderRadius: "0.75rem",
+            padding: "1.5rem",
+            border: "none",
+            overflow: "visible",
+          },
+        }}
+      >
+        <DownloadBookModal
+          bookTitle={modalBook?.bookTitle}
+          loading={downloading}
+          onCancel={() => !downloading && setModalBook(null)}
+          onContinue={handleDownload}
+        />
+      </Modal>
     </div>
   );
 };

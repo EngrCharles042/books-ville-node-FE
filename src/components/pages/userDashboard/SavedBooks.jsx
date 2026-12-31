@@ -1,6 +1,9 @@
-import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "../../../api/axios.jsx";
+import { useData } from "../../../hooks/useData.js";
+import { BookRow } from "./BookRow.jsx";
+import { GoBackButton, Pagination } from "./Pagination.jsx";
 
 export const SavedBooks = ({
   handleStatus,
@@ -8,185 +11,139 @@ export const SavedBooks = ({
   setStatusMessage,
   setStatusColor,
 }) => {
+  const navigate = useNavigate();
+  const { userData } = useData();
+
   const enableStatus = (title, message, color) => {
-    handleStatus();
     setStatusTitle(title);
     setStatusMessage(message);
     setStatusColor(color);
+    handleStatus();
   };
 
-  const navigate = useNavigate();
-
-  const [isLast, setIsLast] = useState(false);
-
   const [page, setPage] = useState(0);
-
+  const [isLast, setIsLast] = useState(false);
   const [savedBooks, setSavedBooks] = useState([]);
+  const [status, setStatus] = useState("loading");
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const handleRemoveFromWishList = async (id) => {
+  useEffect(() => {
+    if (!userData?.accessToken) return;
+    let cancelled = false;
+    setStatus("loading");
+
+    axios
+      .get(`/book/saved-books?sortDir=desc&pageNo=${page}`, {
+        headers: { Authorization: `Bearer ${userData.accessToken}` },
+      })
+      .then((res) => {
+        if (cancelled) return;
+        setSavedBooks(res.data?.responseData?.content ?? []);
+        setIsLast(Boolean(res.data?.responseData?.last));
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("error");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [page, refreshKey, userData?.accessToken]);
+
+  const handleRemove = async (id) => {
     try {
-      await axios
-        .delete(`/book/save/remove/${id}`, {
-          headers: {
-            Authorization: `Bearer ${JSON.parse(localStorage.getItem("userData")).accessToken}`,
-          },
-        })
-        .then((response) => {
-          console.log(response.data.responseMessage);
-
-          enableStatus(
-            "book remove Successful",
-            "Book has been removed from saved successfully",
-            "bg-green-600",
-          );
-        });
-    } catch (error) {
+      await axios.delete(`/book/save/remove/${id}`, {
+        headers: { Authorization: `Bearer ${userData.accessToken}` },
+      });
+      enableStatus(
+        "Removed",
+        "Book removed from your saved list.",
+        "bg-green-600",
+      );
+      setSavedBooks((books) => books.filter((b) => b.id !== id));
+      setRefreshKey((k) => k + 1);
+    } catch {
       enableStatus(
         "Oops!",
-        "Something went wrong please try again",
+        "Couldn't remove that book. Please try again.",
         "bg-red-600",
       );
     }
   };
 
-  const nextPage = () => {
-    if (!isLast) {
-      setPage(page + 1);
-    }
-  };
-
-  const prevPage = () => {
-    if (page > 0) {
-      setPage(page - 1);
-    }
-  };
-
-  const goBack = () => {
-    navigate(-1);
-  };
-
-  useEffect(() => {
-    const getSavedBooks = async () => {
-      const response = await axios.get(
-        `/book/saved-books?sortDir=desc&pageNo=${page}`,
-        {
-          headers: {
-            Authorization: `Bearer ${JSON.parse(localStorage.getItem("userData")).accessToken}`,
-          },
-        },
-      );
-
-      setIsLast(response.data.responseData.last);
-      setSavedBooks(response.data.responseData.content);
-    };
-
-    getSavedBooks();
-  }, [handleRemoveFromWishList, page]);
-
   return (
-    <>
-      <div className="bg-white flex flex-col items-stretch mt-10 pr-2 pb-12 max-md:mt-40">
-        <span className="self-start flex w-full max-w-[1010px] flex-col mt-5 ml-20 mb-40 max-md:max-w-full max-md:mb-10">
-          <span
-            onClick={goBack}
-            className="hover:scale-105 transition cursor-pointer items-stretch flex gap-2 self-start"
-          >
-            <img
-              loading="lazy"
-              src="https://cdn.builder.io/api/v1/image/assets/TEMP/1d7dd83f57cf0f0d55ac4589528b86a4f6e45a046fbd6c7d18b6110dd0c11edb?"
-              className="aspect-square object-contain object-center w-6 overflow-hidden shrink-0 max-w-full"
-            />
-            <div className="text-gray-900 text-base font-semibold leading-6 tracking-normal grow whitespace-nowrap self-start">
-              Go back
-            </div>
-          </span>
-          <div className="text-black text-2xl font-semibold leading-8 self-stretch mt-10 max-md:max-w-full">
-            MY SAVED BOOKS
-          </div>
+    <div className="container mx-auto max-w-5xl px-4 lg:px-6 py-6 md:py-10">
+      <GoBackButton onClick={() => navigate(-1)} />
 
-          {savedBooks.map((book) => (
-            <div className="self-stretch mt-6 max-md:max-w-full">
-              <div className="gap-5 flex max-md:flex-col max-md:items-stretch max-md:gap-0">
-                <div className="flex flex-col items-stretch w-1/5 max-md:w-full max-md:ml-0">
-                  <img
-                    loading="lazy"
-                    src={book?.bookCover}
-                    className="aspect-[0.73] object-contain object-center w-[202px] shadow-lg overflow-hidden shrink-0 max-w-full grow max-md:mt-3"
-                  />
-                </div>
-                <div className="flex flex-col items-stretch w-4/5 max-md:w-full max-md:ml-0">
-                  <span className="flex grow flex-col max-md:max-w-full max-md:mt-3">
-                    <div className="text-neutral-800 text-2xl font-semibold leading-8 self-stretch max-md:max-w-full">
-                      {book?.bookTitle}
-                    </div>
-                    <div className="text-neutral-500 text-sm leading-5 self-stretch mt-2 max-md:max-w-full">
-                      by {book?.author}
-                    </div>
-                    <div className="text-black text-sm leading-5 self-stretch mt-2 max-md:max-w-full">
-                      {book?.description}
-                    </div>
-                    <span className="items-stretch flex gap-3 mt-2 pr-9 self-start max-md:pr-5">
-                      <div className="text-neutral-500 text-sm leading-5 grow whitespace-nowrap">
-                        {book?.genre}
-                      </div>
-                    </span>
-                    <div className="text-neutral-800 text-base font-bold leading-6 self-stretch mt-2 max-md:max-w-full">
-                      N {book?.price}
-                    </div>
-                    <span className="items-stretch flex justify-between gap-5 mt-6 self-start max-md:max-w-full max-md:flex-wrap">
-                      <Link
-                        to={`/user-dashboard/book-details/${book?.id}`}
-                        className="hover:bg-green-600 hover:text-white cursor-pointer text-green-500 text-base font-medium leading-5 uppercase justify-center items-stretch grow px-11 py-5 rounded-md border-[1.145px] border-solid border-green-600 max-md:px-5"
-                      >
-                        View Book
-                      </Link>
+      <h1 className="text-2xl md:text-3xl font-bold text-black mt-6 mb-6 tracking-wide">
+        My Saved Books
+      </h1>
 
-                      <div
-                        onClick={() => handleRemoveFromWishList(book?.id)}
-                        className="hover:bg-red-600 hover:text-white cursor-pointer text-red-500 text-sm font-semibold leading-5 my-auto px-11 py-5 rounded-md border-[1.145px] border-solid border-red-600 max-md:px-5"
-                      >
-                        Remove From Wishlist
-                      </div>
-                    </span>
-                  </span>
-                </div>
+      {status === "loading" && (
+        <div className="flex flex-col gap-5">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="flex gap-4 py-5 border-b border-zinc-100 animate-pulse">
+              <div className="w-32 h-48 bg-gray-200 rounded-md" />
+              <div className="flex-1 flex flex-col gap-3">
+                <div className="h-5 bg-gray-200 rounded w-2/3" />
+                <div className="h-3 bg-gray-200 rounded w-1/3" />
+                <div className="h-3 bg-gray-200 rounded w-full" />
+                <div className="h-3 bg-gray-200 rounded w-5/6" />
               </div>
             </div>
           ))}
-        </span>
+        </div>
+      )}
 
-        {savedBooks.length > 0 && (
-          <div className="flex gap-4 justify-end">
-            <button
-              onClick={prevPage}
-              className="flex hover:bg-red-500 py-1 w-[8rem] transition items-center gap-2 border border-black rounded-lg px-4 justify-center"
-            >
-              <div>
-                <img
-                  loading="lazy"
-                  src="https://cdn.builder.io/api/v1/image/assets/TEMP/1d7dd83f57cf0f0d55ac4589528b86a4f6e45a046fbd6c7d18b6110dd0c11edb?"
-                  className="aspect-square object-contain object-center w-6 overflow-hidden shrink-0 max-w-full"
-                />
-              </div>
-              <p>Back</p>
-            </button>
+      {status === "error" && (
+        <div className="py-20 text-center text-neutral-500">
+          Couldn't load your saved books. Please try again.
+        </div>
+      )}
 
-            <button
-              onClick={nextPage}
-              className="flex items-center hover:bg-green-500 py-1 w-[8rem] transition gap-2 border border-black rounded-lg px-4 justify-center"
-            >
-              <p>Next</p>
-              <div>
-                <img
-                  loading="lazy"
-                  src="https://cdn.builder.io/api/v1/image/assets/TEMP/1d7dd83f57cf0f0d55ac4589528b86a4f6e45a046fbd6c7d18b6110dd0c11edb?"
-                  className="aspect-square object-contain rotate-180 object-center w-6 overflow-hidden shrink-0 max-w-full"
-                />
-              </div>
-            </button>
+      {status === "ready" && savedBooks.length === 0 && (
+        <div className="py-20 text-center text-neutral-500">
+          You haven't saved any books yet.
+        </div>
+      )}
+
+      {status === "ready" && savedBooks.length > 0 && (
+        <>
+          <div className="flex flex-col">
+            {savedBooks.map((book) => (
+              <BookRow
+                key={book.id}
+                book={book}
+                actions={
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/user-dashboard/book-details/${book.id}`)}
+                      className="px-6 py-2.5 text-sm font-medium uppercase text-green-600 border border-green-600 rounded-md hover:bg-green-600 hover:text-white transition focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+                    >
+                      View Book
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemove(book.id)}
+                      className="px-6 py-2.5 text-sm font-semibold text-red-500 border border-red-500 rounded-md hover:bg-red-500 hover:text-white transition focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
+                    >
+                      Remove From Wishlist
+                    </button>
+                  </>
+                }
+              />
+            ))}
           </div>
-        )}
-      </div>
-    </>
+          <Pagination
+            page={page}
+            isLast={isLast}
+            onPrev={() => setPage((p) => Math.max(0, p - 1))}
+            onNext={() => setPage((p) => p + 1)}
+          />
+        </>
+      )}
+    </div>
   );
 };
