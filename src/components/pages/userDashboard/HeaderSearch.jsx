@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import axios from "../../../api/axios.jsx";
 import { BookDisplayCard } from "../userCategory/comps/BookDisplayCard.jsx";
 
-export const HeaderSearch = ({ search }) => {
+export const HeaderSearch = ({
+  search,
+  handleStatus,
+  setStatusTitle,
+  setStatusMessage,
+  setStatusColor,
+}) => {
   const [isLast, setIsLast] = useState(false);
   const [page, setPage] = useState(0);
   const [books, setBooks] = useState([]);
@@ -64,7 +70,14 @@ export const HeaderSearch = ({ search }) => {
         <>
           <div className="flex flex-col gap-4">
             {books.map((book) => (
-              <BookDisplayCard key={book.id} book={book} />
+              <BookDisplayCard
+                key={book.id}
+                book={book}
+                handleStatus={handleStatus}
+                setStatusTitle={setStatusTitle}
+                setStatusMessage={setStatusMessage}
+                setStatusColor={setStatusColor}
+              />
             ))}
           </div>
 

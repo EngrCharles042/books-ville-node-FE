@@ -95,11 +95,11 @@ export const UserDashboardPage = ({
       <main className="flex-1 w-full">
         {generalSearch ? (
           <div className="container mx-auto max-w-7xl px-4 lg:px-6 py-6">
-            <HeaderSearch search={search} />
+            <HeaderSearch search={search} {...statusProps} />
           </div>
         ) : (
           <Routes>
-            <Route path="/" element={<MyBooks recommended={bestSelling} />} />
+            <Route path="/" element={<MyBooks {...statusProps} recommended={bestSelling} />} />
             <Route path="/categories" element={<UserCategoryPage {...statusProps} />} />
             <Route path="/subscription" element={<Subscriptions {...statusProps} />} />
             <Route path="/purchased-books" element={<PurchasedBooks {...statusProps} />} />

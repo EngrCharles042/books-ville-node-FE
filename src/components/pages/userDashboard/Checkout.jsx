@@ -257,10 +257,14 @@ export const Checkout = ({
               <BookCard
                 key={book.id}
                 bookId={book.id}
-                bookCover={book.bookCover}
-                bookTitle={book.bookTitle}
+                image={book.bookCover}
+                name={book.bookTitle}
                 author={book.author}
                 price={book.price}
+                handleStatus={handleStatus}
+                setStatusTitle={setStatusTitle}
+                setStatusMessage={setStatusMessage}
+                setStatusColor={setStatusColor}
               />
             ))}
           </div>

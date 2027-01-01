@@ -22,7 +22,12 @@ const emptyFilters = () => ({
   budget: "",
 });
 
-export const UserCategoryPage = () => {
+export const UserCategoryPage = ({
+  handleStatus,
+  setStatusTitle,
+  setStatusMessage,
+  setStatusColor,
+}) => {
   const [page, setPage] = useState(0);
   const [isLast, setIsLast] = useState(false);
   const [filterData, setFilterData] = useState(emptyFilters);
@@ -156,7 +161,14 @@ export const UserCategoryPage = () => {
             <>
               <div className="flex flex-col">
                 {books.map((book) => (
-                  <BookDisplayCard key={book.id} book={book} />
+                  <BookDisplayCard
+                    key={book.id}
+                    book={book}
+                    handleStatus={handleStatus}
+                    setStatusTitle={setStatusTitle}
+                    setStatusMessage={setStatusMessage}
+                    setStatusColor={setStatusColor}
+                  />
                 ))}
               </div>
 

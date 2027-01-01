@@ -55,7 +55,13 @@ const Section = ({ title, viewAllTo, status, books, emptyLabel, children, render
   </section>
 );
 
-export const MyBooks = ({ recommended }) => {
+export const MyBooks = ({
+  recommended,
+  handleStatus,
+  setStatusTitle,
+  setStatusMessage,
+  setStatusColor,
+}) => {
   const { userData } = useData();
   const [savedBooks, setSavedBooks] = useState({ status: "loading", data: [] });
   const [purchasedBooks, setPurchasedBooks] = useState({ status: "loading", data: [] });
@@ -141,6 +147,10 @@ export const MyBooks = ({ recommended }) => {
             name={book.bookTitle}
             author={book.author}
             price={book.price}
+            handleStatus={handleStatus}
+            setStatusTitle={setStatusTitle}
+            setStatusMessage={setStatusMessage}
+            setStatusColor={setStatusColor}
           />
         )}
       />
@@ -159,6 +169,10 @@ export const MyBooks = ({ recommended }) => {
             name={book.bookTitle}
             author={book.author}
             price={book.price}
+            handleStatus={handleStatus}
+            setStatusTitle={setStatusTitle}
+            setStatusMessage={setStatusMessage}
+            setStatusColor={setStatusColor}
           />
         )}
       />
