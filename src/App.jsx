@@ -7,6 +7,7 @@ import { Login } from "./components/auth/login.jsx";
 import { SignUp } from "./components/auth/signUp.jsx";
 import { ForgotPassword } from "./components/auth/forgotPassword.jsx";
 import { ResetPassword } from "./components/auth/resetPassword.jsx";
+import { OAuthSuccess } from "./components/auth/OAuthSuccess.jsx";
 import { UserDashboardPage } from "./components/pages/userDashboard/UserDashboardPage.jsx";
 import { AdminDashboard } from "./components/pages/admin/AdminDashboard.jsx";
 import { PaymentOptions } from "./components/payment/PaymentOptions.jsx";
@@ -45,6 +46,7 @@ function App() {
         <Route path="/signup" element={<SignUp {...statusProps} />} />
         <Route path="/forgot-password" element={<ForgotPassword {...statusProps} />} />
         <Route path="/reset-password" element={<ResetPassword {...statusProps} />} />
+        <Route path="/oauth-success" element={<OAuthSuccess {...statusProps} />} />
 
         <Route path="/admin-dashboard/*" element={<AdminDashboard {...statusProps} />} />
         <Route path="/user-dashboard/*" element={<UserDashboardPage {...statusProps} />} />

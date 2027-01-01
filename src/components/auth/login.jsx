@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ClipLoader } from "react-spinners";
-import { useGoogleLogin } from "@react-oauth/google";
 import axios from "../../api/axios.jsx";
 import { useEncryption } from "../../hooks/useEncryption.js";
 import { AuthLayout } from "./AuthLayout.jsx";
@@ -30,22 +29,9 @@ export const Login = ({
   const handleChange = (e) =>
     setFormData((f) => ({ ...f, [e.target.name]: e.target.value }));
 
-  const googleLogin = useGoogleLogin({
-    onSuccess: () => {
-      enableStatus(
-        "Login Successful",
-        "You have logged in successfully",
-        "bg-green-600",
-      );
-      setTimeout(() => navigate("/user-dashboard"), 1500);
-    },
-    onError: () =>
-      enableStatus(
-        "Oops!",
-        "Google sign-in failed. Please try again.",
-        "bg-red-600",
-      ),
-  });
+  const handleGoogleSignIn = () => {
+    window.location.href = `${axios.defaults.baseURL}/auth/google`;
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -194,7 +180,7 @@ export const Login = ({
 
         <button
           type="button"
-          onClick={() => googleLogin()}
+          onClick={handleGoogleSignIn}
           className="flex items-center justify-center gap-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-600 text-sm font-medium px-4 py-2.5 rounded-lg transition focus:outline-none focus:ring-2 focus:ring-green-500"
         >
           <img
