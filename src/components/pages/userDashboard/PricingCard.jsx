@@ -1,222 +1,162 @@
+import { useId, useState } from "react";
 import Modal from "react-modal";
-import {useState} from "react";
-import {SubscriptionPayment} from "../../payment/SubscriptionPayment.jsx";
+import { SubscriptionPayment } from "../../payment/SubscriptionPayment.jsx";
 
-export const PricingCard = ({ title,
-                              price,
-                              description,
-                              headerColor,
-                              headerText,
-                              plan,
-                              handleStatus,
-                              setStatusTitle,
-                              setStatusMessage,
-                              setStatusColor,
-                              subscription
+const TONES = {
+  gray: {
+    header: "bg-gray-300 text-gray-800",
+    border: "border-gray-300",
+    button: "bg-gray-700 hover:bg-gray-800",
+  },
+  green: {
+    header: "bg-green-500 text-white",
+    border: "border-green-500",
+    button: "bg-green-500 hover:bg-green-600",
+  },
+  dark: {
+    header: "bg-gray-700 text-white",
+    border: "border-gray-700",
+    button: "bg-gray-900 hover:bg-black",
+  },
+};
+
+const FEATURE_LABELS = {
+  unlimitedAccess: "Unlimited Access",
+  offlineReading: "Offline Reading",
+  exclusiveDeals: "Exclusive Deals and Discounts",
+  specialSupport: "Special Support",
+  onlineReading: "Online Reading",
+  reviews: "Reviews and Ratings",
+};
+
+const Check = ({ active }) => (
+  <span
+    className={`w-5 h-5 rounded shrink-0 flex items-center justify-center border ${
+      active ? "bg-green-500 border-green-500 text-white" : "bg-white border-gray-300 text-gray-300"
+    }`}
+    aria-hidden="true"
+  >
+    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
+    </svg>
+  </span>
+);
+
+export const PricingCard = ({
+  title,
+  emoji,
+  price,
+  description,
+  tone = "gray",
+  headerLabel,
+  plan,
+  planKey,
+  features,
+  isCurrentSubscription,
+  handleStatus,
+  setStatusTitle,
+  setStatusMessage,
+  setStatusColor,
 }) => {
-
-  const [isModalOpen, setIsModalOpen] = useState(false);
-
-  const handleOpenModal = () => {
-    setIsModalOpen(true);
-  };
-
-  const handleCloseModal = () => {
-    setIsModalOpen(false);
-  };
-
-  const cardHeaderColor = headerColor || 'bg-black';
-  const borderColorClass = `border-6 border-${cardHeaderColor}`; // Adjusted this line
+  const [open, setOpen] = useState(false);
+  const toneStyles = TONES[tone] ?? TONES.gray;
+  const uid = useId();
 
   return (
-    <div className={`${borderColorClass} shadow-lg bg-white flex w-full grow flex-col items-stretch max-w-[350px] rounded-md border-solid max-md:px-6 hover:scale-105 duration-200`}>
-      <span className={`text-white text-base font-semibold leading-6 tracking-normal whitespace-nowrap ${cardHeaderColor} flex justify-center items-center px-24 py-2 rounded-t-md max-md:px-5 border-b border-[color:var(--Gray-6,#F2F2F2)]`}>
-        {headerText && (
-          <div className="font-inter text-base font-semibold leading-6 tracking-wide text-left">
-            {headerText}
+    <div
+      className={`shadow-md bg-white flex flex-col rounded-md border-2 ${toneStyles.border} overflow-hidden transition hover:shadow-xl hover:-translate-y-1`}
+    >
+      <div
+        className={`${toneStyles.header} text-center text-sm font-semibold py-2`}
+      >
+        {headerLabel}
+      </div>
+
+      <div className="flex flex-col p-6">
+        <h3 className="text-2xl font-semibold text-black">
+          {title} <span aria-hidden="true">{emoji}</span>
+        </h3>
+        <div className="flex items-baseline gap-1 mt-2">
+          <span className="text-black text-sm font-semibold">₦</span>
+          <span className="text-black text-3xl font-bold">
+            {price.toLocaleString()}
+          </span>
+          <span className="text-black text-sm font-semibold">/month</span>
+        </div>
+        <p className="min-h-[5rem] text-black text-xs leading-5 tracking-wide mt-4">
+          {description}
+        </p>
+
+        {isCurrentSubscription ? (
+          <div className="mt-5 py-3 rounded-md text-center text-sm font-semibold text-green-700 bg-green-50 border border-green-200">
+            Your current plan
           </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className={`mt-5 py-3 rounded-md text-white text-sm font-semibold ${toneStyles.button} transition focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2`}
+          >
+            Subscribe
+          </button>
         )}
-      </span>
 
-      <span className={`flex flex-col mt-6 px-8 py-7 max-md:mt-10 max-md:px-5`}>
-        <div>
-          <h3 className="text-black text-2xl font-semibold leading-8 mt-6 max-md:mt-4">
-            {title}
-          </h3>
-          <span className="items-stretch flex gap-px mt-2 pr-20 max-md:pr-5">
-            <div className="text-black text-sm font-semibold leading-5 self-center whitespace-nowrap my-auto">
-              N
-            </div>
-            <div className="text-black text-3xl font-bold leading-10 tracking-wide">
-              {price}
-            </div>
-            <span className="items-stretch self-center flex gap-0.5 my-auto">
-              <div className="text-black text-base font-semibold leading-6 tracking-normal whitespace-nowrap">
-                /
-              </div>
-              <div className="text-black text-sm font-semibold leading-5 grow whitespace-nowrap self-start">
-                Month
-              </div>
-            </span>
-          </span>
-          <div className="h-[5rem] text-black text-xs leading-4 tracking-wide mt-4">
-            {description}
-          </div>
+        <div className="text-green-500 text-sm font-semibold mt-6 mb-3">
+          Core Features
         </div>
-        <div>
 
-          {!subscription &&
-              <div onClick={handleOpenModal} className={`text-white font-semibold text-center leading-4 whitespace-nowrap justify-center items-center border mt-5 px-16 py-4 rounded-md border-solid max-md:mt-10 max-md:px-5 cursor-pointer ${cardHeaderColor} hover:bg-white hover:text-black transition duration-200 text-${cardHeaderColor}`}>
-                Subscribe
-              </div>
-          }
-
-          { subscription &&
-              <div className={`text-red-800 font-semibold leading-4 whitespace-nowrap text-center items-center mt-5 py-4 rounded-md border-solid max-md:mt-10 max-md:px-5 cursor-pointer transition duration-200 text-${cardHeaderColor}`}>
-                You are currently subscribed
-              </div>
-          }
-
-          <div className="text-green-500 text-base font-semibold leading-6 tracking-normal whitespace-nowrap mt-11 self-start max-md:mt-10">
-            Core Features
-          </div>
-
-          <span className="items-stretch flex justify-between gap-1.5 mt-3">
-            <div className="flex items-center">
-              <input
-                  type="checkbox"
-                  id="unlimitedAccess"
-                  className="mr-2"
-                  checked={plan === "best"}
-              />
-              <label
-                  htmlFor="unlimitedAccess"
-                  className="text-black text-xs font-semibold leading-5 self-center grow shrink basis-auto my-auto"
-              >
-                Unlimited Access
-              </label>
-            </div>
-          </span>
-
-          <span className="items-stretch flex justify-between gap-1.5 mt-3">
-            <div className="flex items-center">
-              <input
-                  type="checkbox"
-                  id="offlineReading"
-                  className="mr-2"
-                  checked={plan === "best"}
-              />
-              <label
-                  htmlFor="offlineReading"
-                  className="text-black text-xs font-semibold leading-5 self-center grow shrink basis-auto my-auto"
-              >
-                Offline Reading
-              </label>
-            </div>
-          </span>
-
-          <span className="items-stretch flex justify-between gap-1.5 mt-3">
-            <div className="flex items-center">
-              <input
-                  type="checkbox"
-                  id="dealsAndDiscounts"
-                  className="mr-2"
-                  checked={plan === "popular" || plan === "best"}
-              />
-              <label
-                  htmlFor="dealsAndDiscounts"
-                  className="text-black text-xs font-semibold leading-5 self-center grow shrink basis-auto my-auto"
-              >
-                Exclusive Deals and Discounts
-              </label>
-            </div>
-          </span>
-
-          <span className="items-stretch flex justify-between gap-1.5 mt-3">
-            <div className="flex items-center">
-              <input
-                  type="checkbox"
-                  id="specialSupport"
-                  className="mr-2"
-                  checked={plan === "popular" || plan === "best"}
-              />
-              <label
-                  htmlFor="specialSupport"
-                  className="text-black text-xs font-semibold leading-5 self-center grow shrink basis-auto my-auto"
-              >
-                Special Support
-              </label>
-            </div>
-          </span>
-
-          <span className="items-stretch flex justify-between gap-1.5 mt-3">
-            <div className="flex items-center">
-              <input
-                  type="checkbox"
-                  id="onlineReading"
-                  className="mr-2"
-                  checked
-              />
-              <label
-                  htmlFor="onlineReading"
-                  className="text-black text-xs font-semibold leading-5 self-center grow shrink basis-auto my-auto"
-              >
-                Online Reading
-              </label>
-            </div>
-          </span>
-
-          <span className="items-stretch flex justify-between gap-1.5 mt-3">
-            <div className="flex items-center">
-              <input
-                  type="checkbox"
-                  id="reviews"
-                  className="mr-2"
-                  checked
-              />
-              <label
-                  htmlFor="reviews"
-                  className="text-black text-xs font-semibold leading-5 self-center grow shrink basis-auto my-auto"
-              >
-                Reviews and Ratings
-              </label>
-            </div>
-          </span>
-        </div>
-      </span>
-
-
+        <ul className="flex flex-col gap-2">
+          {Object.entries(FEATURE_LABELS).map(([key, label]) => (
+            <li key={key} className="flex items-center gap-2 text-black text-xs font-semibold">
+              <Check active={!!features?.[key]} />
+              <span className={features?.[key] ? "" : "text-gray-400"}>{label}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       <Modal
-          isOpen={isModalOpen}
-          onRequestClose={handleCloseModal}
-          style={{
-            overlay: {
-              backgroundColor: "rgba(0, 0, 0, 0.5)",
-              zIndex: 1000,
-            },
-            content: {
-              maxWidth: "592px",
-              maxHeight: "500px",
-              margin: "auto",
-              background: "white",
-              borderRadius: "8px",
-              padding: "0px",
-            },
-          }}
+        isOpen={open}
+        onRequestClose={() => setOpen(false)}
+        ariaHideApp={false}
+        style={{
+          overlay: {
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(0, 0, 0, 0.5)",
+            zIndex: 1000,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "1rem",
+          },
+          content: {
+            position: "relative",
+            inset: "auto",
+            top: "auto",
+            left: "auto",
+            right: "auto",
+            bottom: "auto",
+            width: "100%",
+            maxWidth: "36rem",
+            background: "transparent",
+            borderRadius: "0.75rem",
+            padding: 0,
+            border: "none",
+            overflow: "visible",
+          },
+        }}
       >
         <SubscriptionPayment
-            price={plan === "best" ? 50000 : plan === "popular" ? 35000 : 15000 }
-            subscription={plan === "best" ? "VORACIOUS" : plan === "popular" ? "CASUAL" : "LIGHT" }
-            handleStatus={handleStatus}
-            setStatusTitle={setStatusTitle}
-            setStatusMessage={setStatusMessage}
-            setStatusColor={setStatusColor}
-            handleBuy={handleCloseModal}
+          price={price}
+          subscription={planKey}
+          handleStatus={handleStatus}
+          setStatusTitle={setStatusTitle}
+          setStatusMessage={setStatusMessage}
+          setStatusColor={setStatusColor}
+          handleBuy={() => setOpen(false)}
         />
       </Modal>
-
-
     </div>
   );
 };
