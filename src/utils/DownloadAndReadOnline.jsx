@@ -1,11 +1,42 @@
-import Modal from "react-modal";
-import { DownloadBookModal } from "../components/pages/userDashboard/DownloadBookModal.jsx";
 import { useState } from "react";
+import Modal from "react-modal";
 import axios from "../api/axios.jsx";
 import { useData } from "../hooks/useData.js";
-import { useConfig } from "../hooks/useConfig.js";
+import { DownloadBookModal } from "../components/pages/userDashboard/DownloadBookModal.jsx";
 import { PaymentOptions } from "../components/payment/PaymentOptions.jsx";
 import { UpgradeOrBuy } from "./UpgradeOrBuy.jsx";
+
+const centeredModalStyle = {
+  overlay: {
+    position: "fixed",
+    inset: 0,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    zIndex: 1000,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "1rem",
+  },
+  content: {
+    position: "relative",
+    inset: "auto",
+    top: "auto",
+    left: "auto",
+    right: "auto",
+    bottom: "auto",
+    width: "100%",
+    maxWidth: "26rem",
+    background: "transparent",
+    border: "none",
+    padding: 0,
+    overflow: "visible",
+  },
+};
+
+const centeredModalStyleWide = {
+  ...centeredModalStyle,
+  content: { ...centeredModalStyle.content, maxWidth: "36rem" },
+};
 
 export const DownloadAndReadOnline = ({
   book,
@@ -18,169 +49,178 @@ export const DownloadAndReadOnline = ({
   dep,
 }) => {
   const { userData } = useData();
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [buyOpen, setBuyOpen] = useState(false);
 
   const enableStatus = (title, message, color) => {
-    handleStatus();
     setStatusTitle(title);
     setStatusMessage(message);
     setStatusColor(color);
+    handleStatus();
   };
 
-  const [isOptionOpen, setIsOptionOpen] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isBuyModalOpen, setIsBuyModalOpen] = useState(false);
+  const canAccess =
+    subscription === "VORACIOUS" || isPurchased || book?.price === 0;
 
-  const handleCloseModal = () => {
-    setIsModalOpen(false);
+  const fetchBlob = async () => {
+    const res = await axios.get(`/book/download?book_id=${book.id}`, {
+      responseType: "blob",
+      headers: { Authorization: `Bearer ${userData?.accessToken}` },
+    });
+    return new Blob([res.data], { type: "application/pdf" });
   };
 
-  const handleBuyCloseModal = () => {
-    setIsBuyModalOpen(false);
-  };
-
-  const handleOptionCloseModal = () => {
-    setIsOptionOpen(false);
-  };
-
-  const handleBuyClick = () => {
-    setIsBuyModalOpen(true);
-    handleOptionCloseModal();
-  };
-
-  const handleOptionClick = () => {
-    setIsOptionOpen(true);
-  };
-
-  const handleDownloadClick = () => {
-    setIsModalOpen(true);
-  };
-
-  const handleDownloadBook = async (e) => {
-    e.preventDefault();
-
+  const handleDownload = async () => {
+    setDownloading(true);
     try {
-      const response = await axios.get(`/book/download?book_id=${book.id}`, {
-        responseType: "blob",
-        headers: {
-          Authorization: `Bearer ${userData.accessToken}`,
-        },
-      });
-
-      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const blob = await fetchBlob();
+      const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
-
       link.href = url;
-      link.setAttribute("download", `${book.bookTitle}.pdf`);
+      link.setAttribute("download", `${book.bookTitle || "book"}.pdf`);
       document.body.appendChild(link);
       link.click();
-      window.URL.revokeObjectURL(url);
       document.body.removeChild(link);
-
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setDownloadOpen(false);
       enableStatus(
         "Download Successful",
-        "Book has been downloaded successfully",
+        "Your book has been downloaded.",
         "bg-green-600",
       );
-    } catch (error) {
+    } catch {
       enableStatus(
         "Oops!",
-        "Something went wrong, please try again",
+        "Couldn't download that book. Please try again.",
+        "bg-red-600",
+      );
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleReadOnline = async () => {
+    try {
+      const blob = await fetchBlob();
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch {
+      enableStatus(
+        "Oops!",
+        "Couldn't open that book. Please try again.",
         "bg-red-600",
       );
     }
   };
 
-  const handleReadOnlineClick = async () => {
+  const handleSave = async () => {
     try {
-      const response = await fetch(
-        `http://localhost:8080/api/v1/book/download?book_id=${book.id}`,
-        useConfig(),
-      );
-
-      // Check if the response is successful
-      if (response.ok) {
-        // Get the blob content from the response
-        const blob = await response.blob();
-
-        // Create a blob URL for the PDF content
-        const pdfUrl = URL.createObjectURL(blob);
-
-        // Open a new tab with the PDF viewer
-        window.open(pdfUrl, "_blank");
-
+      const res = await axios.get(`/book/save/${book.id}`, {
+        headers: { Authorization: `Bearer ${userData?.accessToken}` },
+      });
+      if (res.data.responseMessage === "alreadySaved") {
         enableStatus(
-          "Book Opened for Reading",
-          "Book is now open for reading online",
-          "bg-green-600",
+          "Already saved",
+          "This book is already in your saved list.",
+          "bg-gray-500",
         );
       } else {
-        // Handle error response
         enableStatus(
-          "Oops!",
-          "Something went wrong, please try again",
-          "bg-red-600",
+          "Saved",
+          "Book added to your saved list.",
+          "bg-green-600",
         );
       }
-    } catch (error) {
-      console.error("Error fetching book content:", error);
-      // Handle fetch error
+    } catch {
       enableStatus(
         "Oops!",
-        "Something went wrong, please try again",
-        "bg-red-600",
-      );
-    }
-  };
-
-  const handleSaveBook = async (e) => {
-    e.preventDefault();
-
-    try {
-      await axios.get(`/book/save/${book.id}`, useConfig()).then((response) => {
-        console.log(response.data.responseData);
-
-        if (response.data.responseMessage === "alreadySaved") {
-          enableStatus(
-            "Already saved",
-            "Book has already been saved",
-            "bg-red-300",
-          );
-        } else {
-          enableStatus(
-            "Save Successful",
-            "Book has been saved successfully",
-            "bg-green-600",
-          );
-        }
-      });
-    } catch (error) {
-      enableStatus(
-        "Oops!",
-        "Something went wrong please try again",
+        "Couldn't save this book. Please try again.",
         "bg-red-600",
       );
     }
   };
 
   return (
-    <div className="flex gap-2.5 mt-6 self-start items-start max-md:max-w-full max-md:flex-wrap">
+    <div className="flex flex-wrap gap-3 mt-6">
+      {canAccess ? (
+        <button
+          type="button"
+          onClick={() => setDownloadOpen(true)}
+          className="px-6 py-3 text-sm font-semibold uppercase tracking-wide text-green-600 border-2 border-green-600 rounded-md hover:bg-green-600 hover:text-white transition focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+        >
+          Download
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setUpgradeOpen(true)}
+          className="px-6 py-3 text-sm font-semibold uppercase tracking-wide text-white bg-green-500 hover:bg-green-600 rounded-md transition focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+        >
+          Upgrade or purchase to download
+        </button>
+      )}
+
+      <button
+        type="button"
+        onClick={handleReadOnline}
+        className="px-6 py-3 text-sm font-semibold uppercase tracking-wide text-green-600 border-2 border-green-600 rounded-md hover:bg-green-600 hover:text-white transition focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+      >
+        Read Online
+      </button>
+
+      <button
+        type="button"
+        onClick={handleSave}
+        className="px-6 py-3 text-sm font-semibold uppercase tracking-wide text-rose-500 border-2 border-rose-200 rounded-md hover:border-rose-500 hover:bg-rose-50 transition focus:outline-none focus:ring-2 focus:ring-rose-500 focus:ring-offset-2"
+      >
+        Add to Saved
+      </button>
+
       <Modal
-        isOpen={isBuyModalOpen}
-        onRequestClose={handleBuyCloseModal}
+        isOpen={downloadOpen}
+        onRequestClose={() => !downloading && setDownloadOpen(false)}
+        ariaHideApp={false}
         style={{
-          overlay: {
-            backgroundColor: "rgba(0, 0, 0, 0.5)",
-            zIndex: 1000,
-          },
+          ...centeredModalStyle,
           content: {
-            maxWidth: "592px",
-            maxHeight: "500px",
-            margin: "auto",
+            ...centeredModalStyle.content,
             background: "white",
-            borderRadius: "8px",
-            padding: "0px",
+            borderRadius: "0.75rem",
+            padding: "1.5rem",
           },
         }}
+      >
+        <DownloadBookModal
+          bookTitle={book?.bookTitle}
+          loading={downloading}
+          onCancel={() => !downloading && setDownloadOpen(false)}
+          onContinue={handleDownload}
+        />
+      </Modal>
+
+      <Modal
+        isOpen={upgradeOpen}
+        onRequestClose={() => setUpgradeOpen(false)}
+        ariaHideApp={false}
+        style={centeredModalStyleWide}
+      >
+        <UpgradeOrBuy
+          handleCloseModal={() => setUpgradeOpen(false)}
+          handlePurchaseBook={() => {
+            setUpgradeOpen(false);
+            setBuyOpen(true);
+          }}
+        />
+      </Modal>
+
+      <Modal
+        isOpen={buyOpen}
+        onRequestClose={() => setBuyOpen(false)}
+        ariaHideApp={false}
+        style={centeredModalStyleWide}
       >
         <PaymentOptions
           book={book}
@@ -188,88 +228,10 @@ export const DownloadAndReadOnline = ({
           setStatusTitle={setStatusTitle}
           setStatusMessage={setStatusMessage}
           setStatusColor={setStatusColor}
-          handleBuy={handleBuyCloseModal}
+          handleBuy={() => setBuyOpen(false)}
           dep={dep}
         />
       </Modal>
-
-      <Modal
-        isOpen={isOptionOpen}
-        onRequestClose={handleOptionCloseModal}
-        style={{
-          overlay: {
-            backgroundColor: "rgba(0, 0, 0, 0.5)",
-            zIndex: 1000,
-          },
-          content: {
-            maxWidth: "592px",
-            maxHeight: "fit-content",
-            margin: "auto",
-            background: "white",
-            borderRadius: "8px",
-            padding: "0px",
-          },
-        }}
-      >
-        <UpgradeOrBuy
-          handleCloseModal={handleOptionCloseModal}
-          handlePurchaseBook={handleBuyClick}
-        />
-      </Modal>
-
-      {subscription === "VORACIOUS" || isPurchased || book?.price === 0 ? (
-        <span
-          className="hover:bg-green-600 hover:text-white text-center cursor-pointer text-green-600 text-base font-medium leading-5 uppercase justify-center items-stretch bg-white grow px-8 py-5 rounded-md border-[1.145px] border-solid border-green-600 max-md:px-5"
-          onClick={() => handleDownloadClick()}
-        >
-          DOWNLOAD now
-        </span>
-      ) : (
-        <span
-          onClick={handleOptionClick}
-          className="bg-blue-200 hover:bg-blue-500 hover:text-white cursor-pointer text-green-800 text-base font-medium leading-5 uppercase justify-center items-stretch bg-white grow px-8 py-5 rounded-md border-[1.145px] border-solid border-green-600 max-md:px-5"
-        >
-          Upgrade or Purchase to download
-        </span>
-      )}
-
-      <Modal
-        isOpen={isModalOpen}
-        onRequestClose={handleCloseModal}
-        style={{
-          overlay: {
-            backgroundColor: "rgba(0, 0, 0, 0.5)",
-            zIndex: 1000,
-          },
-          content: {
-            maxWidth: "400px",
-            maxHeight: "500px",
-            margin: "auto",
-            background: "white",
-            borderRadius: "8px",
-            padding: "20px",
-          },
-        }}
-      >
-        <DownloadBookModal
-          onCancel={handleCloseModal}
-          onContinue={handleDownloadBook}
-        />
-      </Modal>
-      <a
-        href="#"
-        onClick={() => handleReadOnlineClick()}
-        className="hover:bg-green-600 hover:text-white text-center cursor-pointer text-green-600 text-base font-medium leading-5 uppercase justify-center items-stretch self-stretch grow px-12 py-5 rounded-md border-[1.174px] border-solid border-green-600 max-md:px-5"
-      >
-        READ ONLINE
-      </a>
-
-      <div
-        onClick={handleSaveBook}
-        className="px-12 transition hover:border-solid hover:border-green-600 cursor-pointer h-[3.8rem] text-center py-[1.2rem] text-rose-500 text-base font-medium leading-5 uppercase justify-center items-stretch self-stretch grow rounded-md max-md:px-5 border-[1.174px] border-white"
-      >
-        ADD TO SAVED
-      </div>
     </div>
   );
 };
