@@ -123,10 +123,8 @@ export const BookDetails = ({
   }, [id, rateDep, userData?.accessToken]);
 
   const handleAddToCart = async () => {
-    const body = new FormData();
-    body.append("id", id);
     try {
-      const res = await axios.post("/cart/addToCart", body, {
+      const res = await axios.post(`/cart/addToCart?id=${id}`, null, {
         headers: { Authorization: `Bearer ${userData?.accessToken}` },
       });
       if (res.data.responseMessage === "alreadyAdded") {

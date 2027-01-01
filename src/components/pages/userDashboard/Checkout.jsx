@@ -74,7 +74,7 @@ export const Checkout = ({
         if (cancelled) return;
         const items = res.data?.responseData ?? [];
         setCart(items);
-        setTotalPrice(items.reduce((sum, b) => sum + (b.price || 0), 0));
+        setTotalPrice(items.reduce((sum, b) => sum + Number(b.price || 0), 0));
         setCartStatus("ready");
       })
       .catch(() => !cancelled && setCartStatus("error"));
@@ -110,10 +110,8 @@ export const Checkout = ({
   };
 
   const handleAddToCart = async (id) => {
-    const formData = new FormData();
-    formData.append("id", id);
     try {
-      const res = await axios.post("/cart/addToCart", formData, useConfig());
+      const res = await axios.post(`/cart/addToCart?id=${id}`, null, useConfig());
       if (res.data.responseMessage === "alreadyAdded") {
         enableStatus("Already in cart", "That book is already in your cart.", "bg-gray-500");
       } else {

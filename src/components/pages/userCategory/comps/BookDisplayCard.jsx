@@ -36,11 +36,9 @@ export const BookDisplayCard = ({
       navigate("/login");
       return;
     }
-    const body = new FormData();
-    body.append("id", book?.id);
     setAdding(true);
     try {
-      const res = await axios.post("/cart/addToCart", body, {
+      const res = await axios.post(`/cart/addToCart?id=${book?.id}`, null, {
         headers: { Authorization: `Bearer ${userData.accessToken}` },
       });
       if (res.data.responseMessage === "alreadyAdded") {
