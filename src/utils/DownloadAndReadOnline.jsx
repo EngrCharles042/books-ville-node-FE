@@ -90,29 +90,45 @@ export const DownloadAndReadOnline = ({
         "Your book has been downloaded.",
         "bg-green-600",
       );
-    } catch {
-      enableStatus(
-        "Oops!",
-        "Couldn't download that book. Please try again.",
-        "bg-red-600",
-      );
+    } catch (err) {
+      const message =
+        err?.response?.status === 404
+          ? "This book's file is missing — please contact an admin."
+          : "Couldn't download that book. Please try again.";
+      enableStatus("Oops!", message, "bg-red-600");
     } finally {
       setDownloading(false);
     }
   };
 
   const handleReadOnline = async () => {
+    if (!canAccess) {
+      setUpgradeOpen(true);
+      return;
+    }
+    const win = window.open("about:blank", "_blank");
     try {
       const blob = await fetchBlob();
       const url = URL.createObjectURL(blob);
-      window.open(url, "_blank", "noopener,noreferrer");
+      if (win) {
+        win.location.href = url;
+      } else {
+        const link = document.createElement("a");
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
       setTimeout(() => URL.revokeObjectURL(url), 10000);
-    } catch {
-      enableStatus(
-        "Oops!",
-        "Couldn't open that book. Please try again.",
-        "bg-red-600",
-      );
+    } catch (err) {
+      if (win) win.close();
+      const message =
+        err?.response?.status === 404
+          ? "This book's file is missing — please contact an admin."
+          : "Couldn't open that book. Please try again.";
+      enableStatus("Oops!", message, "bg-red-600");
     }
   };
 
