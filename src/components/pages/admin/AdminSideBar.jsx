@@ -1,80 +1,94 @@
-import logo from "../../../assets/images/landingPageImages/image-1@2x.png";
-import { Link, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 
-// eslint-disable-next-line react/prop-types
-export const AdminSideBar = () => {
+const NAV_ITEMS = [
+  {
+    to: "/admin-dashboard",
+    label: "Add New Book",
+    end: true,
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5" aria-hidden="true">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+    ),
+  },
+  {
+    to: "/admin-dashboard/view-books",
+    label: "View Books",
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5" aria-hidden="true">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+      </svg>
+    ),
+  },
+  {
+    to: "/admin-dashboard/profile",
+    label: "Account Settings",
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5" aria-hidden="true">
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21a8 8 0 0 1 16 0" />
+      </svg>
+    ),
+  },
+];
+
+export const AdminSideBar = ({ onNavigate }) => {
   const navigate = useNavigate();
 
   const handleLogout = () => {
-    // Remove user from local storage
-    localStorage.removeItem("token");
-    localStorage.removeItem("firstname");
-    localStorage.removeItem("lastname");
-    localStorage.removeItem("email");
-
-    // Redirect to the home page
+    localStorage.removeItem("userData");
+    localStorage.removeItem("subscription");
+    localStorage.removeItem("profilePicture");
     navigate("/");
   };
 
+  const linkClass = ({ isActive }) =>
+    `flex items-center gap-3 px-4 py-2.5 rounded-md text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-green-500 ${
+      isActive
+        ? "bg-green-50 text-green-700"
+        : "text-zinc-700 hover:bg-gray-100"
+    }`;
+
   return (
-    <>
-      <div className="bg-white shadow-[0px_6px_16px_rgba(0,0,0,0.1599999964237213)] fixed max-h-[100vh] max-w-[260px] ">
-        <div className="gap-5 flex max-md:flex-col max-md:items-stretch max-md:gap-0">
-          <div className="flex-col fill-white overflow-hidden relative flex aspect-[0.25390625] grow items-stretch pl-4 pr-16 py-[3.5rem] max-md:pr-5">
-            <div className="logo-container flex justify-between gap-0.5 px-5">
-              <img
-                loading="lazy"
-                src={logo}
-                className="aspect-square object-contain object-center w-[41px] mr-4 overflow-hidden shrink-0 max-w-full"
-                alt="Logo"
-              />
-              <div className="text-green-500 text-xl font-semibold leading-7 self-center grow whitespace-nowrap m1-auto">
-                <span className="text-black">Books</span>
-                <span className="text-green-500">Ville</span>
-              </div>
-            </div>
-            <div className="mt-5 flex justify-between gap-3 px-5 items-stretch cursor-pointer">
-              <img
-                loading="lazy"
-                src="https://cdn.builder.io/api/v1/image/assets/TEMP/76583589b5bc81575ed692d66fb4d297ca504948ae38b8622ab17869025867fb?"
-                className="aspect-square object-contain object-center w-6 overflow-hidden shrink-0 max-w-full"
-              />
-              <Link
-                to={"/admin-dashboard"}
-                className="text-zinc-700 text-base focus:text-green-500 font-medium leading-5 self-center grow whitespace-nowrap my-24px"
-              >
-                Book Management
-              </Link>
-            </div>
-            <div className="flex justify-between gap-3 px-5 mt-6 items-stretch cursor-pointer">
-              <img
-                loading="lazy"
-                src="https://cdn.builder.io/api/v1/image/assets/TEMP/45768402c325b0f1b75531f5c956eb5a7881ebd63c816897726a949b2e7cc170?"
-                className="aspect-square object-contain object-center w-6 overflow-hidden shrink-0 max-w-full"
-              />
-              <Link
-                to={"/admin-dashboard/view-books"}
-                className="text-zinc-700 text-base focus:text-green-500 font-medium leading-5 self-center grow whitespace-nowrap my-24px"
-              >
-                Order Processing
-              </Link>
-            </div>
-            <div
-              onClick={handleLogout}
-              className="flex justify-between gap-3 px-5 mt-6 items-stretch cursor-pointer"
-            >
-              <img
-                loading="lazy"
-                src="https://cdn.builder.io/api/v1/image/assets/TEMP/0b0f64bb3768851a0f3eb62907d28a48ad69b7e99ad44239cda8932bc0fdef2c?"
-                className="aspect-square object-contain object-center w-6 overflow-hidden shrink-0 max-w-full"
-              />
-              <div className="text-red-500 text-base font-medium leading-5 self-center grow whitespace-nowrap my-24px">
-                Logout
-              </div>
-            </div>
-          </div>
+    <aside className="flex flex-col h-full w-64 bg-white border-r border-gray-200 py-6 px-4">
+      <div className="flex items-center gap-2 px-2 mb-8">
+        <div className="w-9 h-9 rounded-md bg-green-600 flex items-center justify-center text-white font-bold">
+          B
+        </div>
+        <div className="text-xl font-semibold">
+          <span className="text-black">Books</span>
+          <span className="text-green-600">Ville</span>
         </div>
       </div>
-    </>
+
+      <nav className="flex flex-col gap-1">
+        {NAV_ITEMS.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            onClick={onNavigate}
+            className={linkClass}
+          >
+            {item.icon}
+            <span>{item.label}</span>
+          </NavLink>
+        ))}
+      </nav>
+
+      <button
+        type="button"
+        onClick={handleLogout}
+        className="mt-auto flex items-center gap-3 px-4 py-2.5 rounded-md text-sm font-medium text-red-600 hover:bg-red-50 transition focus:outline-none focus:ring-2 focus:ring-red-500"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" y1="12" x2="9" y2="12" />
+        </svg>
+        <span>Logout</span>
+      </button>
+    </aside>
   );
 };

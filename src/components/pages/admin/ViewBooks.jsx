@@ -1,13 +1,49 @@
 import { useEffect, useState } from "react";
-import axios from "../../../api/axios.jsx";
 import Modal from "react-modal";
 import { ClipLoader } from "react-spinners";
-import { useNavigate } from "react-router-dom";
+import axios from "../../../api/axios.jsx";
+import { useConfig } from "../../../hooks/useConfig.js";
 import { formatDate } from "../../../hooks/formatDate.js";
+import { Rating } from "../../../utils/Rating.jsx";
 import { EditBookModal } from "./EditBookModal.jsx";
-import {useConfig} from "../../../hooks/useConfig.js";
-import {Rate} from "../../../utils/Rate.jsx";
-import {Rating} from "../../../utils/Rating.jsx";
+import { GoBackButton, Pagination } from "../userDashboard/Pagination.jsx";
+
+const FALLBACK_COVER =
+  "data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300'%3E%3Crect width='200' height='300' fill='%23f3f4f6'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%239ca3af' font-family='sans-serif' font-size='16'%3ENo cover%3C/text%3E%3C/svg%3E";
+
+const formatPrice = (p) => (p === 0 ? "FREE" : `₦${Number(p || 0).toLocaleString()}`);
+
+const centeredModalStyle = {
+  overlay: {
+    position: "fixed",
+    inset: 0,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    zIndex: 1000,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "1rem",
+  },
+  content: {
+    position: "relative",
+    inset: "auto",
+    top: "auto",
+    left: "auto",
+    right: "auto",
+    bottom: "auto",
+    width: "100%",
+    maxWidth: "28rem",
+    background: "transparent",
+    border: "none",
+    padding: 0,
+    overflow: "visible",
+  },
+};
+
+const wideModalStyle = {
+  ...centeredModalStyle,
+  content: { ...centeredModalStyle.content, maxWidth: "48rem" },
+};
 
 export const ViewBooks = ({
   handleStatus,
@@ -15,421 +51,323 @@ export const ViewBooks = ({
   setStatusMessage,
   setStatusColor,
 }) => {
-  const userData = JSON.parse(localStorage.getItem("userData"));
-
   const enableStatus = (title, message, color) => {
-    handleStatus();
     setStatusTitle(title);
     setStatusMessage(message);
     setStatusColor(color);
+    handleStatus();
   };
 
-  const [clip, setClip] = useState(false);
-
-  const [isLast, setIsLast] = useState(false);
   const [page, setPage] = useState(0);
-  const [uploadedBooks, setUploadedBooks] = useState([]);
-  const [modalIsOpen, setModalIsOpen] = useState(false);
-  const [modal1IsOpen, setModal1IsOpen] = useState(false);
-  const [selectedBook, setSelectedBook] = useState(null);
-  const [showBookPage, setShowBookPage] = useState(false);
-  const [isBookHidden, setIsBookHidden] = useState();
+  const [isLast, setIsLast] = useState(false);
+  const [status, setStatus] = useState("loading");
+  const [books, setBooks] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [selectedHidden, setSelectedHidden] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [dep, setDep] = useState(false);
 
-  const navigate = useNavigate();
-
-  const openModal = () => {
-    setModalIsOpen(true);
-  };
-
-  const closeModal = () => {
-    setModalIsOpen(false);
-  };
-
-  const openModal1 = () => {
-    setModal1IsOpen(true);
-  };
-
-  const closeModal1 = () => {
-    setModal1IsOpen(false);
-  };
+  const refresh = () => setDep((v) => !v);
 
   useEffect(() => {
-    const getAllUploadedBooks = async () => {
-      await axios
-        .get(`/book/books?pageNo=${page}&sortDir=desc`, {
-          headers: {
-            Authorization: `Bearer ${JSON.parse(localStorage.getItem("userData")).accessToken}`,
-          },
-        })
-        .then((response) => {
-          setIsLast(response.data.responseData.last);
-          setUploadedBooks(response.data.responseData.content);
-          console.log(response.data.responseData.content);
-        });
+    let cancelled = false;
+    setStatus("loading");
+    axios
+      .get(`/book/books?pageNo=${page}&sortDir=desc`, useConfig())
+      .then((res) => {
+        if (cancelled) return;
+        setBooks(res.data?.responseData?.content ?? []);
+        setIsLast(Boolean(res.data?.responseData?.last));
+        setStatus("ready");
+      })
+      .catch(() => !cancelled && setStatus("error"));
+    return () => {
+      cancelled = true;
     };
+  }, [page, dep]);
 
-    getAllUploadedBooks();
-  }, [page]);
-
-  const nextPage = () => {
-    if (!isLast) {
-      setPage(page + 1);
+  const openDetail = async (bookId) => {
+    try {
+      const res = await axios.get(`/book/get-book/${bookId}`, useConfig());
+      const book = res.data.responseData;
+      setSelected(book);
+      setSelectedHidden(Boolean(book?.hidden));
+    } catch {
+      enableStatus("Oops!", "Couldn't load that book.", "bg-red-600");
     }
   };
 
-  const prevPage = () => {
-    if (page > 0) {
-      setPage(page - 1);
+  const handleDelete = async () => {
+    if (!selected) return;
+    setDeleting(true);
+    try {
+      await axios.delete(`/book/delete/${selected.id}`, useConfig());
+      enableStatus("Deleted", "Book deleted successfully.", "bg-green-600");
+      setDeleteOpen(false);
+      setSelected(null);
+      refresh();
+    } catch {
+      enableStatus("Oops!", "Something went wrong. Please try again.", "bg-red-600");
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const handleViewBookClick = async (bookId) => {
-    // Fetch the details of the selected book using its ID
-    await axios
-      .get(`/book/get-book/${bookId}`, useConfig())
-      .then((response) => {
-        setSelectedBook(response.data.responseData); // Set the selected book details in the state
-        setShowBookPage(true); // Show the book page
-      })
-      .catch((error) => {
-        console.error("Error fetching book details:", error);
-      });
+  const handleToggleHide = async () => {
+    if (!selected) return;
+    try {
+      const res = await axios.patch(`/book/hide/${selected.id}`, null, useConfig());
+      const hidden = Boolean(res.data?.responseData);
+      setSelectedHidden(hidden);
+      enableStatus(
+        "Success",
+        `Book ${hidden ? "hidden" : "unhidden"} successfully.`,
+        "bg-green-600",
+      );
+      refresh();
+    } catch {
+      enableStatus("Oops!", "Something went wrong. Please try again.", "bg-red-600");
+    }
   };
 
-  const handleDeleteBook = async () => {
-    setClip(true);
-    // Delete the book using the selected book's ID
-    await axios
-      .delete(`/book/delete/${selectedBook.id}`)
-      .then((response) => {
-        setClip(false);
-        console.log("Book deleted successfully.");
+  if (selected) {
+    return (
+      <div className="container mx-auto max-w-4xl px-4 lg:px-6 py-8">
+        <GoBackButton onClick={() => setSelected(null)} />
 
-        enableStatus("Success", "Book deleted successfully", "bg-green-600");
-        setTimeout(() => {
-          closeModal();
-          navigate("/admin-dashboard");
-        }, 2500);
-      })
-      .catch((error) => {
-        console.error("Error deleting book:", error);
-        setClip(false);
+        <div className="mt-6 bg-white border border-gray-200 rounded-lg p-5 md:p-6">
+          <div className="flex flex-col md:flex-row gap-6">
+            <div className="w-40 shrink-0 mx-auto md:mx-0">
+              <div className="aspect-[2/3] bg-gray-100 rounded-md overflow-hidden shadow-md">
+                <img
+                  src={selected.bookCover || FALLBACK_COVER}
+                  onError={(e) => (e.currentTarget.src = FALLBACK_COVER)}
+                  alt={selected.bookTitle ? `${selected.bookTitle} cover` : "Cover"}
+                  className="w-full h-full object-cover"
+                  loading="lazy"
+                />
+              </div>
+            </div>
+            <div className="flex-1 min-w-0">
+              <h1 className="text-xl md:text-2xl font-bold text-zinc-900">
+                {selected.bookTitle}
+              </h1>
+              <p className="text-sm text-neutral-500 mt-1">by {selected.author}</p>
+              <p className="text-sm text-neutral-700 mt-3 whitespace-pre-line">
+                {selected.description}
+              </p>
+              {selected.rating ? (
+                <div className="mt-3">
+                  <Rating rate={selected.rating} />
+                </div>
+              ) : (
+                <div className="text-sm text-neutral-500 mt-3">No rating yet</div>
+              )}
+            </div>
+          </div>
 
-        enableStatus(
-          "Oops!",
-          "Something went wrong, please try again",
-          "bg-red-600",
-        );
-      });
-  };
+          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6 text-sm">
+            <div>
+              <dt className="text-neutral-500">Genre</dt>
+              <dd className="text-neutral-800 uppercase tracking-wide">{selected.genre || "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-neutral-500">Price</dt>
+              <dd className={selected.price === 0 ? "text-green-600 font-bold" : "text-neutral-800 font-semibold"}>
+                {formatPrice(selected.price)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-neutral-500">Added</dt>
+              <dd className="text-neutral-800">{formatDate(selected.dateCreated)}</dd>
+            </div>
+          </dl>
 
-  const handleHideBook = async (bookId) => {
-    await axios
-      .patch(`/book/hide/${bookId}`)
-      .then((response) => {
-        console.log("Book hidden/unhidden successfully.");
-        setIsBookHidden(response.data.responseData); // Toggle the isBookHidden state
-        enableStatus(
-          "Success",
-          `Book ${response.data.responseData ? "Hidden" : "Unhidden"} successfully`,
-          "bg-green-600",
-        );
-        // Optionally, you can update the state or fetch the updated book list
-      })
-      .catch((error) => {
-        console.error("Error hiding/unhiding book:", error);
-        enableStatus(
-          "Oops!",
-          "Something went wrong, please try again",
-          "bg-red-600",
-        );
-      });
-  };
+          <div className="flex flex-wrap gap-3 mt-6">
+            <button
+              type="button"
+              onClick={() => setDeleteOpen(true)}
+              className="px-5 py-2.5 text-sm font-semibold uppercase tracking-wide text-white bg-red-500 hover:bg-red-600 rounded-md transition focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
+            >
+              Delete
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleHide}
+              className={`px-5 py-2.5 text-sm font-semibold uppercase tracking-wide text-white rounded-md transition focus:outline-none focus:ring-2 focus:ring-offset-2 ${
+                selectedHidden
+                  ? "bg-green-600 hover:bg-green-700 focus:ring-green-500"
+                  : "bg-yellow-500 hover:bg-yellow-600 focus:ring-yellow-500"
+              }`}
+            >
+              {selectedHidden ? "Unhide" : "Hide"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditOpen(true)}
+              className="px-5 py-2.5 text-sm font-semibold uppercase tracking-wide text-white bg-green-600 hover:bg-green-700 rounded-md transition focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+            >
+              Edit
+            </button>
+          </div>
+        </div>
+
+        <Modal
+          isOpen={deleteOpen}
+          onRequestClose={() => setDeleteOpen(false)}
+          ariaHideApp={false}
+          style={centeredModalStyle}
+        >
+          <div className="bg-white shadow-lg rounded-xl p-6 w-full max-w-md relative">
+            <button
+              type="button"
+              onClick={() => setDeleteOpen(false)}
+              aria-label="Close"
+              className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100 focus:outline-none focus:ring-2 focus:ring-red-500"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+              </svg>
+            </button>
+            <h2 className="text-lg font-semibold text-neutral-900">Delete this book?</h2>
+            <p className="text-sm text-neutral-500 mt-2">
+              Are you sure? This action cannot be undone.
+            </p>
+            <div className="flex gap-3 mt-5">
+              <button
+                type="button"
+                onClick={() => setDeleteOpen(false)}
+                className="flex-1 px-4 py-2.5 text-sm font-semibold text-neutral-700 border border-gray-300 hover:bg-gray-50 rounded-md transition focus:outline-none focus:ring-2 focus:ring-green-500"
+              >
+                No, keep it
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={deleting}
+                className="flex-1 px-4 py-2.5 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 rounded-md transition focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
+              >
+                {deleting ? <ClipLoader color="#ffffff" size={18} /> : "Delete"}
+              </button>
+            </div>
+          </div>
+        </Modal>
+
+        <Modal
+          isOpen={editOpen}
+          onRequestClose={() => setEditOpen(false)}
+          ariaHideApp={false}
+          style={wideModalStyle}
+        >
+          <EditBookModal
+            handleStatus={handleStatus}
+            setStatusTitle={setStatusTitle}
+            setStatusMessage={setStatusMessage}
+            setStatusColor={setStatusColor}
+            id={selected.id}
+            selectedBook={selected}
+            closeModal={() => {
+              setEditOpen(false);
+              refresh();
+            }}
+          />
+        </Modal>
+      </div>
+    );
+  }
 
   return (
-    <>
-      {!showBookPage && (
-        <div className="bg-white flex pb-5">
-          <div className="mt-24">
-            <div className=" items-center flex gap-2 ">
-              <img
-                loading="lazy"
-                src="https://cdn.builder.io/api/v1/image/assets/TEMP/5a48afe66de2c87c0cfa6c9ea7b196061ca6484055bd38c52c40141936e312f0?"
-                className="aspect-square object-contain object-center w-6 overflow-hidden shrink-0 max-w-full my-auto"
-              />
-              <div className="text-zinc-900 text-2xl font-bold leading-8 whitespace-nowrap">
-                All Uploaded Books
+    <div className="container mx-auto max-w-5xl px-4 lg:px-6 py-8">
+      <div className="flex items-center gap-3 mb-6">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6 text-zinc-700" aria-hidden="true">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+        </svg>
+        <h1 className="text-2xl md:text-3xl font-bold text-zinc-900">All Uploaded Books</h1>
+      </div>
+
+      {status === "loading" && (
+        <div className="space-y-4 animate-pulse">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="flex gap-4 bg-white rounded-lg p-4 shadow">
+              <div className="w-16 h-24 bg-gray-200 rounded" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 bg-gray-200 rounded w-1/2" />
+                <div className="h-3 bg-gray-200 rounded w-1/3" />
               </div>
             </div>
+          ))}
+        </div>
+      )}
 
-            {uploadedBooks?.map((book) => (
-              <div
+      {status === "error" && (
+        <div className="py-16 text-center text-neutral-500">
+          Couldn't load books. Please try again.
+        </div>
+      )}
+
+      {status === "ready" && books.length === 0 && (
+        <div className="py-16 text-center text-neutral-500 border border-dashed border-gray-300 rounded-lg">
+          No books uploaded yet.
+        </div>
+      )}
+
+      {status === "ready" && books.length > 0 && (
+        <>
+          <ul className="flex flex-col gap-3">
+            {books.map((book) => (
+              <li
                 key={book.id}
-                className="shadow-lg bg-white w-[75vw] pl-5 pr-7 py-5 mt-5 max-md:pr-5"
+                className="bg-white border border-gray-200 rounded-lg shadow-sm p-4 flex flex-col sm:flex-row sm:items-center gap-4"
               >
-                <div className="gap-5 flex max-md:flex-col max-md:items-stretch max-md:gap-0">
-                  <div className="flex flex-col items-stretch w-[79%] max-md:w-full max-md:ml-0">
-                    <div className="flex grow items-stretch justify-between gap-2.5 max-md:mt-10">
-                      <img
-                        loading="lazy"
-                        src={book?.bookCover}
-                        className="aspect-[0.78] object-contain object-center w-[78px] justify-center items-center overflow-hidden shrink-0 max-w-full"
-                      />
-                      <div className="items-stretch flex grow basis-[0%] flex-col self-start">
-                        <div className="text-slate-900 text-base font-semibold leading-6 whitespace-nowrap">
-                          {book?.bookTitle}
-                        </div>
-                        <div className="text-slate-600 text-sm leading-5 whitespace-nowrap mt-1">
-                          by {book?.author}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div
-                      className="hover:bg-green-600 transition text-white text-sm leading-5 whitespace-nowrap items-stretch bg-green-500 justify-center w-full my-auto px-7 py-3 rounded-md max-md:mt-10 max-md:px-5 cursor-pointer"
-                      onClick={() => handleViewBookClick(book.id)}
-                    >
-                      VIEW BOOK
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-
-            {uploadedBooks.length > 0 && (
-              <div className="flex gap-4 justify-end mt-10">
-                <button
-                  onClick={prevPage}
-                  className="flex hover:bg-red-500 py-1 w-[8rem] transition items-center gap-2 border border-black rounded-lg px-4 justify-center"
-                >
-                  <div>
-                    <img
-                      loading="lazy"
-                      src="https://cdn.builder.io/api/v1/image/assets/TEMP/1d7dd83f57cf0f0d55ac4589528b86a4f6e45a046fbd6c7d18b6110dd0c11edb?"
-                      className="aspect-square object-contain object-center w-6 overflow-hidden shrink-0 max-w-full"
-                    />
-                  </div>
-                  <p>Back</p>
-                </button>
-
-                <button
-                  onClick={nextPage}
-                  className="flex items-center hover:bg-green-500 py-1 w-[8rem] transition gap-2 border border-black rounded-lg px-4 justify-center"
-                >
-                  <p>Next</p>
-                  <div>
-                    <img
-                      loading="lazy"
-                      src="https://cdn.builder.io/api/v1/image/assets/TEMP/1d7dd83f57cf0f0d55ac4589528b86a4f6e45a046fbd6c7d18b6110dd0c11edb?"
-                      className="aspect-square object-contain rotate-180 object-center w-6 overflow-hidden shrink-0 max-w-full"
-                    />
-                  </div>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Render the book page when selectedBook is not null */}
-      {showBookPage && (
-        <div className="flex flex-col max-md:w-full max-md:ml-0">
-          <div
-            onClick={() => setShowBookPage(false)}
-            className="mt-[12vh] cursor-pointer transition hover:scale-105 items-stretch flex gap-2 self-start"
-          >
-            <img
-              loading="lazy"
-              src="https://cdn.builder.io/api/v1/image/assets/TEMP/05c93399f1248fc1de27bab921526a1825a15da2fa4d259f0e0f0ad954105612?"
-              className="aspect-square object-contain object-center w-6 overflow-hidden shrink-0 max-w-full"
-            />
-            <div className="text-gray-900 text-base font-semibold leading-6 tracking-normal grow whitespace-nowrap self-start">
-              Go back
-            </div>
-          </div>
-
-          <div
-            key={selectedBook?.id}
-            className="flex flex-col items-stretch max-md:max-w-full"
-          >
-            <span className="items-center flex gap-2 mt-7 self-start max-md:ml-2.5">
-              <img
-                loading="lazy"
-                src="https://cdn.builder.io/api/v1/image/assets/TEMP/cf4be3deae8d0d24f2a0336bc8a7a937de5df9ac4ac1e615aaa9d766e8d85e23?"
-                className="aspect-square object-contain object-center w-6 overflow-hidden shrink-0 max-w-full my-auto"
-              />
-              <div className="text-zinc-900 text-2xl font-bold leading-8 self-stretch grow whitespace-nowrap">
-                {selectedBook?.bookTitle}
-              </div>
-            </span>
-            <div className="shadow-lg bg-white flex w-[755px] max-w-full flex-col mt-8 pl-5 pr-20 pt-4 pb-7 self-start items-start max-md:pr-5">
-              <div className="w-[609px] max-w-full">
-                <div className="gap-5 flex max-md:flex-col max-md:items-stretch max-md:gap-0">
-                  <div className="flex flex-col items-stretch w-[21%] max-md:w-full max-md:ml-0">
-                    <img
-                      loading="lazy"
-                      srcSet={selectedBook?.bookCover}
-                      className="aspect-[0.78] object-contain object-center w-[129px] overflow-hidden shrink-0 max-w-full grow max-md:mt-2"
-                    />
-                  </div>
-                  <div className="flex flex-col items-stretch w-[79%] ml-5 max-md:w-full max-md:ml-0">
-                    <span className="flex grow flex-col max-md:max-w-full max-md:mt-2">
-                      <div className="self-stretch text-slate-900 text-base font-semibold leading-6 max-md:max-w-full">
-                        {selectedBook?.bookTitle}
-                      </div>
-                      <div className="self-stretch text-slate-600 text-sm leading-5 mt-1 max-md:max-w-full">
-                        by {selectedBook?.author}
-                      </div>
-                      <div className="text-slate-600 text-sm leading-5 self-stretch mt-2 max-md:max-w-full">
-                        {selectedBook?.description}
-                      </div>
-
-                      {selectedBook?.rating ? (
-                          <Rating rate={selectedBook?.rating} />
-                      ) : (
-                          <div className="text-blue-600 w-[8.5rem] mt-5">
-                            No rating for book
-                          </div>
-                      )}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <span className="items-stretch flex gap-2 mt-3 ml-[10rem] max-md:max-w-full max-md:flex-wrap">
-                <div className="text-black text-sm leading-5 grow whitespace-nowrap">
-                  {userData?.firstName} {userData?.lastName}
-                </div>
-                <div
-                  className={`${selectedBook?.price === 0 ? "text-green-600 font-bold" : ""} text-black text-sm leading-5`}
-                >
-                  {selectedBook?.price === 0
-                    ? "FREE"
-                    : `₦${selectedBook?.price}`}
-                </div>
-                <div className="text-black text-sm leading-5">
-                  {userData?.email}
-                </div>
-                <div className="text-black text-sm leading-5 grow whitespace-nowrap">
-                  {formatDate(selectedBook?.dateCreated)}
-                </div>
-              </span>
-              <div className="self-center flex items-stretch gap-4 ml-20">
-                <span
-                  className="transition hover:bg-red-600 cursor-pointer text-center text-white text-sm font-medium leading-5 uppercase whitespace-nowrap border bg-red-500 mt-4 px-5 py-4 rounded-md border-solid border-red-600 self-start max-md:px-5"
-                  onClick={openModal}
-                >
-                  Delete Book
-                </span>
-                <Modal
-                  isOpen={modalIsOpen}
-                  ariaHideApp={false}
-                  className="absolute w-[30%] bg-transparent border-none top-[20%] left-[35%] justify-center items-center"
-                  onRequestClose={closeModal}
-                  style={{
-                    overlay: {
-                      backgroundColor: "rgba(0, 0, 0, 0.5)",
-                      zIndex: 1000,
-                    },
-                    content: {
-                      maxWidth: "fit-content",
-                      maxHeight: "fit-content",
-                      margin: "auto",
-                      background: "white",
-                      borderRadius: "8px",
-                      padding: "0",
-                    },
-                  }}
-                >
-                  <div className="justify-center shadow-lg bg-white flex max-w-[400px] flex-col py-5 rounded-xl items-end">
-                    <img
-                      loading="lazy"
-                      src="https://cdn.builder.io/api/v1/image/assets/TEMP/81c2f27bcf96cd259caef0bbf69acd93889cc777b3fad5af7839f56613191486?"
-                      className="cursor-pointer hover:scale-110 transition aspect-square object-contain object-center w-6 overflow-hidden max-w-full mr-6"
-                      onClick={closeModal}
-                    />
-                    <span className="self-stretch flex w-full flex-col items-stretch mt-5 px-6">
-                      <div className="text-gray-900 text-lg font-medium leading-7 whitespace-nowrap">
-                        Do you want to delete Book?
-                      </div>
-                      <div className="text-gray-500 text-sm leading-5 mt-4">
-                        Are you sure you want to delete this book? This action
-                        cannot be undone.
-                      </div>
-                      <div className="items-stretch flex justify-between gap-3 mt-5">
-                        <span
-                          className="cursor-pointer hover:bg-gray-200 transition text-slate-700 text-base font-medium leading-6 whitespace-nowrap justify-center items-center border border-[color:var(--Gray-300,#D0D5DD)] shadow-sm bg-white grow px-16 py-2.5 rounded-lg border-solid"
-                          onClick={closeModal}
-                        >
-                          No
-                        </span>
-
-                        <span
-                          onClick={handleDeleteBook}
-                          className="cursor-pointer hover:bg-red-700 transition text-white text-base font-medium leading-6 whitespace-nowrap justify-center items-stretch border shadow-sm bg-red-600 grow px-16 py-2.5 rounded-lg border-solid border-red-600"
-                        >
-                          {!clip ? (
-                            "Delete"
-                          ) : (
-                            <ClipLoader
-                              color="#FFFFFF"
-                              loading={true}
-                              size={20}
-                            />
-                          )}
-                        </span>
-                      </div>
-                    </span>
-                  </div>
-                </Modal>
-
-                <span
-                  className={`transition ${isBookHidden || selectedBook?.hidden ? "hover:bg-green-600" : "hover:bg-yellow-600"} cursor-pointer text-center text-white text-sm font-medium leading-5 uppercase whitespace-nowrap border ${isBookHidden || selectedBook?.hidden ? "bg-green-500" : "bg-yellow-500"} mt-4 px-5 py-4 rounded-md border-solid ${isBookHidden || selectedBook?.hidden ? "border-green-600" : "border-yellow-600"} self-start max-md:px-5`}
-                  onClick={() => handleHideBook(selectedBook?.id)}
-                >
-                  {isBookHidden || selectedBook?.hidden ? "Unhide Book" : "Hide Book"}
-                </span>
-                <span
-                  className="transition hover:bg-green-600 cursor-pointer text-center text-white text-sm font-medium leading-5 uppercase whitespace-nowrap border bg-green-500 mt-4 px-5 py-4 rounded-md border-solid border-green-600 self-start max-md:px-5"
-                  onClick={openModal1}
-                >
-                  Edit Book
-                </span>
-                <Modal
-                  isOpen={modal1IsOpen}
-                  ariaHideApp={false}
-                  onRequestClose={closeModal1}
-                  style={{
-                    overlay: {
-                      backgroundColor: "rgba(0, 0, 0, 0.5)",
-                      zIndex: 1000,
-                    },
-                    content: {
-                      maxWidth: "fit-content",
-                      maxHeight: "90vh",
-                      margin: "auto",
-                      background: "white",
-                      borderRadius: "8px",
-                      padding: "0",
-                    },
-                  }}
-                >
-                  <EditBookModal
-                    handleStatus={handleStatus}
-                    setStatusTitle={setStatusTitle}
-                    setStatusMessage={setStatusMessage}
-                    setStatusColor={setStatusColor}
-                    id={selectedBook?.id}
-                    selectedBook={selectedBook} // Pass selectedBook as a prop
-                    closeModal={closeModal1} // Pass the closeModal function
+                <div className="w-20 aspect-[2/3] shrink-0 bg-gray-100 rounded overflow-hidden">
+                  <img
+                    src={book.bookCover || FALLBACK_COVER}
+                    onError={(e) => (e.currentTarget.src = FALLBACK_COVER)}
+                    alt={book.bookTitle ? `${book.bookTitle} cover` : "Cover"}
+                    className="w-full h-full object-cover"
+                    loading="lazy"
                   />
-                </Modal>
-              </div>
-            </div>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-base font-semibold text-slate-900 truncate">
+                    {book.bookTitle}
+                  </div>
+                  <div className="text-sm text-slate-600 mt-0.5 truncate">
+                    by {book.author}
+                  </div>
+                  <div className="text-xs text-neutral-500 mt-1 uppercase tracking-wide flex items-center gap-2">
+                    <span>{book.genre || "—"}</span>
+                    {book.hidden && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-800 text-[10px] font-semibold uppercase">
+                        Hidden
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openDetail(book.id)}
+                  className="self-start sm:self-center px-5 py-2.5 text-sm font-semibold uppercase tracking-wide text-white bg-green-600 hover:bg-green-700 rounded-md transition focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+                >
+                  View
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-8">
+            <Pagination
+              page={page}
+              isLast={isLast}
+              onPrev={() => setPage((p) => Math.max(0, p - 1))}
+              onNext={() => setPage((p) => p + 1)}
+            />
           </div>
-        </div>
+        </>
       )}
-    </>
+    </div>
   );
 };

@@ -1,83 +1,99 @@
+import { useEffect, useRef, useState } from "react";
+import { useData } from "../../../hooks/useData.js";
 import { AdminProfilePopUp } from "../../../utils/AdminProfilePopUp.jsx";
-import { useEffect, useState } from "react";
-import {useData} from "../../../hooks/useData.js";
 
-export const AdminHeader = ({ userData, setGeneralSearch, setQuery }) => {
-  const [profileClick, setProfileCLick] = useState(false);
+const FALLBACK_AVATAR =
+  "data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='20' fill='%23e5e7eb'/%3E%3Ccircle cx='20' cy='16' r='7' fill='%239ca3af'/%3E%3Cpath d='M6 36a14 14 0 0 1 28 0' fill='%239ca3af'/%3E%3C/svg%3E";
 
+export const AdminHeader = ({ setGeneralSearch, setQuery, onMenuClick }) => {
+  const [profileOpen, setProfileOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const profileRef = useRef(null);
 
-  const {profilePicture} = useData();
-
-  const handleChange = (e) => {
-    setSearch(e.target.value);
-  };
+  const { profilePicture } = useData();
 
   useEffect(() => {
-    setQuery(search);
+    const handle = setTimeout(() => {
+      setQuery(search);
+      setGeneralSearch(search.trim().length > 0);
+    }, 300);
+    return () => clearTimeout(handle);
+  }, [search, setQuery, setGeneralSearch]);
 
-    setTimeout(() => {
-      if (search.length < 1) {
-        setGeneralSearch(false);
-      } else if (search.length > 0) {
-        setGeneralSearch(true);
+  useEffect(() => {
+    const onClickOutside = (e) => {
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setProfileOpen(false);
       }
-    }, 500);
-  }, [search]);
+    };
+    const onEsc = (e) => e.key === "Escape" && setProfileOpen(false);
+    document.addEventListener("mousedown", onClickOutside);
+    document.addEventListener("keydown", onEsc);
+    return () => {
+      document.removeEventListener("mousedown", onClickOutside);
+      document.removeEventListener("keydown", onEsc);
+    };
+  }, []);
 
   return (
-    <>
-      <div className="bg-white absolute top-[0rem] left-[calc(50%_-_459px)]  shadow-[0px_4px_8px_rgba(0,_0,_0,_0.04)] w-[73.69rem] flex  justify-between py-[1rem] pr-[4.38rem] pl-[2.94rem]  text-center text-[0.88rem] text-gray-3 font-tt-norms-pro">
-        <div className="gap-5 flex max-md:flex-col max-md:items-stretch max-md:gap-0">
-          <div className="flex-1 rounded-lg bg-base-white shadow-[0px_2px_2px_-1px_rgba(74,_74,_104,_0.1)_inset] box-border h-[2.5rem] flex flex-row items-center justify-start py-[1rem] px-[0.75rem] gap-[0.63rem] border-[1px] border-solid border-gray-3">
-            <img
-              className="relative w-[1rem] h-[1rem] object-cover"
-              alt=""
-              src="/src/assets/images/adminImages/vuesaxlinearsearchnormal@2x.png"
+    <header className="sticky top-0 z-40 bg-white border-b border-gray-200 shadow-sm">
+      <div className="flex items-center gap-3 px-4 lg:px-6 h-16">
+        <button
+          type="button"
+          onClick={onMenuClick}
+          aria-label="Open navigation"
+          className="lg:hidden w-10 h-10 flex items-center justify-center rounded-md hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-green-500"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6" aria-hidden="true">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+
+        <div className="flex-1 max-w-xl">
+          <div className="relative">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="search"
+              name="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by Author, Title or Series"
+              className="w-full text-sm text-black bg-white border border-gray-300 rounded-lg pl-9 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+              aria-label="Search books"
             />
-            <div className="flex flex-row items-start justify-start py-[0.25rem] px-[0.13rem]">
-              <img
-                className="relative w-[0rem] h-[1.31rem] object-contain"
-                alt=""
-                src="/src/assets/images/adminImages/line-13@2x.png"
-              />
-              <input
-                type="search"
-                name="search"
-                value={search}
-                onChange={handleChange}
-                className="text-black text-left text-sm focus:outline-none tracking-normal self-stretch grow whitespace-nowrap w-[20rem]"
-                placeholder="Search by Author or Title or Series"
-              />
-            </div>
           </div>
         </div>
-        <div className="justify-start gap-[1.5rem] text-[0.69rem] text-base-white font-bold-11">
-          <div className=" flex flex-row items-center justify-start gap-[1.5rem]">
-            <div className="relative w-[1.56rem] h-[1.56rem]">
+
+        <div className="ml-auto flex items-center gap-2">
+          <div className="relative" ref={profileRef}>
+            <button
+              type="button"
+              onClick={() => setProfileOpen((v) => !v)}
+              aria-label="Open profile menu"
+              aria-expanded={profileOpen}
+              className="w-10 h-10 rounded-full overflow-hidden bg-gray-200 focus:outline-none focus:ring-2 focus:ring-green-500"
+            >
               <img
-                className="absolute top-[0rem] left-[0rem] w-[1.56rem] h-[1.56rem] overflow-hidden object-cover"
+                src={profilePicture || FALLBACK_AVATAR}
+                onError={(e) => (e.currentTarget.src = FALLBACK_AVATAR)}
                 alt=""
-                src="/src/assets/images/adminImages/iconoutlinebell@2x.png"
+                className="w-full h-full object-cover"
               />
-            </div>
-            <img
-              className="relative rounded-[50%] w-[2.25rem] h-[2.25rem] object-cover cursor-pointer"
-              alt="profile picture"
-              srcSet={profilePicture}
-              onClick={() => setProfileCLick(!profileClick)}
-            />
+            </button>
+
+            {profileOpen && (
+              <div className="absolute right-0 top-12 z-50">
+                <AdminProfilePopUp handleProfilePop={() => setProfileOpen(false)} />
+              </div>
+            )}
           </div>
         </div>
       </div>
-
-      {profileClick && (
-        <div className="absolute right-[2rem] top-[3.5rem] shadow-2xl">
-          <AdminProfilePopUp
-            handleProfilePop={() => setProfileCLick(!profileClick)}
-          />
-        </div>
-      )}
-    </>
+    </header>
   );
 };

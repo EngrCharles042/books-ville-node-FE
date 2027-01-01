@@ -1,12 +1,12 @@
+import { useEffect, useState } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import axios from "../../../api/axios.jsx";
 import { AdminSideBar } from "./AdminSideBar.jsx";
-import { AdminHeader } from "./AdminHeader";
-import { Route, Routes } from "react-router-dom";
+import { AdminHeader } from "./AdminHeader.jsx";
 import { AddNewBook } from "./AddNewBook.jsx";
 import { ViewBooks } from "./ViewBooks.jsx";
 import { AccountSetting } from "../userDashboard/AccountSetting.jsx";
-import { useEffect, useState } from "react";
-import axios from "../../../api/axios.jsx";
-import {HeaderSearch} from "../userDashboard/HeaderSearch.jsx";
+import { HeaderSearch } from "../userDashboard/HeaderSearch.jsx";
 
 export const AdminDashboard = ({
   handleStatus,
@@ -14,96 +14,93 @@ export const AdminDashboard = ({
   setStatusMessage,
   setStatusColor,
 }) => {
+  const storedUser = JSON.parse(localStorage.getItem("userData") || "null");
+  const [user, setUser] = useState(storedUser);
   const [dependency, setDependency] = useState(false);
-    const [generalSearch, setGeneralSearch] = useState(false)
-    const [search, setSearch] = useState('')
+  const [generalSearch, setGeneralSearch] = useState(false);
+  const [search, setSearch] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
-    const fetchData = async () => {
-      await axios
-        .get("/user", {
-          headers: {
-            Authorization: `Bearer ${JSON.parse(localStorage.getItem("userData")).accessToken}`,
-          },
-        })
-        .then((response) => {
-          setUser(response.data.responseData);
-        });
+    if (!storedUser?.accessToken) return;
+    let cancelled = false;
+    axios
+      .get("/user", {
+        headers: { Authorization: `Bearer ${storedUser.accessToken}` },
+      })
+      .then((res) => {
+        if (!cancelled) setUser(res.data.responseData);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
     };
+  }, [dependency, storedUser?.accessToken]);
 
-    fetchData();
-  }, [dependency]);
+  if (!storedUser?.accessToken) return <Navigate to="/login" replace />;
 
-  const [user, setUser] = useState();
+  const role = user?.role ?? storedUser?.role;
+  if (role && role !== "ADMIN") return <Navigate to="/user-dashboard" replace />;
 
-  const setDep = () => {
-    setDependency(!dependency);
+  const refreshUser = () => setDependency((v) => !v);
+
+  const statusProps = {
+    handleStatus,
+    setStatusTitle,
+    setStatusMessage,
+    setStatusColor,
   };
 
   return (
-    <>
-      <div className="bg-white gap-5 flex max-md:flex-col max-md:items-stretch max-md:gap-0 ">
-        <div>
-          <AdminSideBar />
-        </div>
-        <div>
-          <AdminHeader
-              setGeneralSearch={setGeneralSearch}
-              setQuery={setSearch}
-          />
-        </div>
-        <div className="ml-[270px]">
-
-            { generalSearch &&
-                <div className="mt-[15vh]">
-                    <HeaderSearch search={search} />
-                </div>
-            }
-
-            { !generalSearch &&
-                <Routes>
-                    <Route
-                        path={"/"}
-                        element={
-                            <AddNewBook
-                                handleStatus={handleStatus}
-                                setStatusTitle={setStatusTitle}
-                                setStatusMessage={setStatusMessage}
-                                setStatusColor={setStatusColor}
-                            />
-                        }
-                    />
-
-                    <Route
-                        path={"/view-books"}
-                        element={
-                            <ViewBooks
-                                handleStatus={handleStatus}
-                                setStatusTitle={setStatusTitle}
-                                setStatusMessage={setStatusMessage}
-                                setStatusColor={setStatusColor}
-                            />
-                        }
-                    />
-
-                    <Route
-                        path={"/profile"}
-                        element={
-                            <AccountSetting
-                                handleStatus={handleStatus}
-                                setStatusTitle={setStatusTitle}
-                                setStatusMessage={setStatusMessage}
-                                setStatusColor={setStatusColor}
-                                userData={user}
-                                setDep={setDep}
-                                user={"admin"}
-                            />
-                        }
-                    />
-                </Routes>
-            }
-        </div>
+    <div className="min-h-screen bg-gray-50 flex">
+      <div className="hidden lg:block flex-shrink-0 h-screen sticky top-0">
+        <AdminSideBar />
       </div>
-    </>
+
+      {sidebarOpen && (
+        <>
+          <div
+            className="lg:hidden fixed inset-0 bg-black/40 z-40"
+            onClick={() => setSidebarOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="lg:hidden fixed top-0 left-0 bottom-0 z-50 shadow-xl">
+            <AdminSideBar onNavigate={() => setSidebarOpen(false)} />
+          </div>
+        </>
+      )}
+
+      <div className="flex-1 min-w-0 flex flex-col">
+        <AdminHeader
+          setGeneralSearch={setGeneralSearch}
+          setQuery={setSearch}
+          onMenuClick={() => setSidebarOpen(true)}
+        />
+
+        <main className="flex-1 w-full">
+          {generalSearch ? (
+            <div className="container mx-auto max-w-7xl px-4 lg:px-6 py-6">
+              <HeaderSearch search={search} {...statusProps} />
+            </div>
+          ) : (
+            <Routes>
+              <Route path="/" element={<AddNewBook {...statusProps} />} />
+              <Route path="/view-books" element={<ViewBooks {...statusProps} />} />
+              <Route
+                path="/profile"
+                element={
+                  <AccountSetting
+                    {...statusProps}
+                    userData={user ?? storedUser}
+                    setDep={refreshUser}
+                    user="admin"
+                  />
+                }
+              />
+            </Routes>
+          )}
+        </main>
+      </div>
+    </div>
   );
 };

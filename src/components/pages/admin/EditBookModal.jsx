@@ -1,6 +1,21 @@
 import { useState } from "react";
-import axios from "../../../api/axios.jsx";
 import { ClipLoader } from "react-spinners";
+import axios from "../../../api/axios.jsx";
+import { useConfig } from "../../../hooks/useConfig.js";
+
+const GENRES = [
+  { value: "ADVENTURE", label: "Adventure" },
+  { value: "FANTASY", label: "Fantasy" },
+  { value: "HORROR", label: "Horror" },
+  { value: "MUSICAL", label: "Musical" },
+  { value: "NON_FICTION", label: "Non Fiction" },
+  { value: "ROMANCE", label: "Romance" },
+  { value: "SPIRITUAL", label: "Spiritual" },
+];
+
+const labelClass = "text-neutral-800 text-sm font-medium mb-1";
+const inputClass =
+  "w-full text-sm text-black bg-white border border-gray-300 rounded-md px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition";
 
 export const EditBookModal = ({
   handleStatus,
@@ -8,184 +23,179 @@ export const EditBookModal = ({
   setStatusMessage,
   setStatusColor,
   id,
-  selectedBook, // Receive selectedBook as a prop
-  closeModal, // Receive the closeModal function as a prop
+  selectedBook,
+  closeModal,
 }) => {
-  const userData = JSON.parse(localStorage.getItem("userData"));
-
-  const [clip, setClip] = useState(false);
-
-  const enableStatus = (title, message, color) => {
-    handleStatus();
-    setStatusTitle(title);
-    setStatusMessage(message);
-    setStatusColor(color);
-  };
-
+  const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     author: selectedBook?.author || "",
     bookTitle: selectedBook?.bookTitle || "",
     genre: selectedBook?.genre || "",
     description: selectedBook?.description || "",
-    price: selectedBook?.price || "",
+    price: selectedBook?.price ?? "",
   });
+
+  const enableStatus = (title, message, color) => {
+    setStatusTitle(title);
+    setStatusMessage(message);
+    setStatusColor(color);
+    handleStatus();
+  };
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  const isValid =
+    formData.bookTitle.trim() &&
+    formData.author.trim() &&
+    formData.genre &&
+    formData.description.trim() &&
+    formData.price !== "";
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-
+    if (!isValid) return;
+    setLoading(true);
     try {
-      setClip(true);
-
-      await axios.put(`/book/edit/${id}`, formData, {
-        headers: {
-          Authorization: `Bearer ${userData.accessToken}`,
-        },
-      });
-
-      setClip(false);
-
-      enableStatus(
-        "Book Update",
-        "Your book has been successfully updated",
-        "bg-green-600",
+      await axios.put(
+        `/book/edit/${id}`,
+        { ...formData, price: Number(formData.price) },
+        useConfig(),
       );
-
-      setTimeout(() => {
-        closeModal(); // Close the modal
-      }, 2500);
-    } catch (error) {
-      setClip(false);
-
-      enableStatus(
-        "Oops!",
-        "Something went wrong, Book Update failed",
-        "bg-red-600",
-      );
+      enableStatus("Book updated", "Your book has been updated.", "bg-green-600");
+      setTimeout(closeModal, 1200);
+    } catch {
+      enableStatus("Oops!", "Something went wrong. Update failed.", "bg-red-600");
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <>
-      <div className="max-w-[50vw] px-5 mb-20 flex flex-col items-stretch max-md:w-full max-md:ml-0">
-        <form
-          onSubmit={handleSubmit}
-          className="flex flex-col px-5 w-full max-md:max-w-full"
-        >
-          <div className="flex w-[939px] max-w-full justify-between gap-5 mt-24 self-start items-start max-md:flex-wrap max-md:mt-10">
-            <div className="items-center flex gap-3.5">
-              <img
-                loading="lazy"
-                src="https://cdn.builder.io/api/v1/image/assets/TEMP/131f617ee75381711670702d2a71c474f260aa77af8fbd89ccc65b8026bd3890?"
-                className="aspect-[0.98] object-contain object-center w-[42px] overflow-hidden shrink-0 max-w-full my-auto"
-              />
-              <div className="text-zinc-900 text-4xl font-bold leading-[57.4px] self-stretch grow whitespace-nowrap">
-                Edit Book
-              </div>
-            </div>
-            <>
-              <button
-                style={!clip ? {} : { backgroundColor: "" }}
-                type="submit"
-                className={`hover:bg-green-600 hover:text-white cursor-pointer ${
-                  !clip ? "" : "bg-green-500"
-                } ${
-                  !clip ? "text-green-500" : "text-white"
-                } text-sm font-medium leading-5 tracking-[2px] uppercase whitespace-nowrap justify-center items-stretch border self-stretch px-4 py-3 rounded-md border-solid border-green-600`}
-              >
-                {!clip ? (
-                  "Update Book"
-                ) : (
-                  <ClipLoader color="#FFFFFF" loading={true} size={20} />
-                )}
-              </button>
-            </>
+    <div className="bg-white shadow-lg rounded-xl w-full max-w-2xl mx-auto max-h-[90vh] overflow-y-auto relative">
+      <button
+        type="button"
+        onClick={closeModal}
+        aria-label="Close"
+        className="sticky top-3 float-right mr-3 w-8 h-8 flex items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100 focus:outline-none focus:ring-2 focus:ring-green-500 z-10"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+        </svg>
+      </button>
+
+      <div className="p-6 md:p-8">
+        <div className="flex items-center justify-between gap-4 mb-6">
+          <h2 className="text-xl md:text-2xl font-bold text-zinc-900">Edit Book</h2>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+          <div className="flex flex-col">
+            <label htmlFor="edit-bookTitle" className={labelClass}>
+              Book Title
+            </label>
+            <input
+              id="edit-bookTitle"
+              type="text"
+              name="bookTitle"
+              value={formData.bookTitle}
+              onChange={handleChange}
+              className={inputClass}
+              required
+            />
           </div>
-          <label className="text-black text-2xl font-medium leading-8 mt-6 self-start max-md:max-w-full">
-            Book Title
-          </label>
-          <input
-            type="text"
-            name="bookTitle"
-            value={formData.bookTitle}
-            onChange={handleChange}
-            placeholder="To Kill a Mocking bird"
-            className="text-black text-xs font-medium leading-4 tracking-wide whitespace-nowrap border-[color:var(--Gray-600,#757575)] w-[933px] max-w-full justify-center mt-2 pl-5 pr-16 py-5 rounded-md border-[1.694px] border-solid self-start items-start max-md:pr-5"
-          />
 
-          <label className="text-black text-2xl font-medium leading-8 mt-6 self-start max-md:max-w-full">
-            Book Author
-          </label>
-          <input
-            type="text"
-            name="author"
-            value={formData.author}
-            onChange={handleChange}
-            placeholder="Harper Lee"
-            className="text-black text-xs font-medium leading-4 tracking-wide whitespace-nowrap border-[color:var(--Gray-600,#757575)] w-[933px] max-w-full justify-center mt-2 pl-5 pr-16 py-5 rounded-md border-[1.694px] border-solid self-start items-start max-md:pr-5"
-          />
+          <div className="flex flex-col">
+            <label htmlFor="edit-author" className={labelClass}>
+              Author
+            </label>
+            <input
+              id="edit-author"
+              type="text"
+              name="author"
+              value={formData.author}
+              onChange={handleChange}
+              className={inputClass}
+              required
+            />
+          </div>
 
-          <div className="w-full flex gap-5 mt-6">
-            <div className="w-[50%]">
-              <div>
-                <label className="text-black text-2xl font-medium leading-8 mt-6 self-start max-md:max-w-full">
-                  Book Price
-                </label>
-              </div>
-
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="flex flex-col">
+              <label htmlFor="edit-price" className={labelClass}>
+                Price (₦)
+              </label>
               <input
+                id="edit-price"
                 type="number"
                 name="price"
                 value={formData.price}
                 onChange={handleChange}
-                placeholder="1000"
-                className="text-black text-xs font-medium leading-4 tracking-wide whitespace-nowrap border-[color:var(--Gray-600,#757575)] w-full justify-center mt-2 pl-5 pr-16 py-5 rounded-md border-[1.694px] border-solid self-start items-start max-md:pr-5"
+                min="0"
+                step="1"
+                className={inputClass}
+                required
               />
             </div>
 
-            <div className="w-[50%]">
-              <div>
-                <label className="text-black text-2xl font-medium leading-8 mt-6 self-start max-md:max-w-full">
-                  Book Genre
-                </label>
-              </div>
-
+            <div className="flex flex-col">
+              <label htmlFor="edit-genre" className={labelClass}>
+                Genre
+              </label>
               <select
-                id="genre"
+                id="edit-genre"
                 name="genre"
                 value={formData.genre}
                 onChange={handleChange}
-                className="text-black text-xs font-medium leading-4 tracking-wide whitespace-nowrap border-[color:var(--Gray-600,#757575)] w-full justify-center mt-2 pl-5 pr-16 py-5 rounded-md border-[1.694px] border-solid self-start items-start max-md:pr-5"
+                className={inputClass}
+                required
               >
                 <option value="" disabled>
-                  Select a Genre
+                  Select a genre
                 </option>
-                <option value="ADVENTURE">Adventure</option>
-                <option value="FANTASY">Fantasy</option>
-                <option value="HORROR">Horror</option>
-                <option value="MUSICAL">Musical</option>
-                <option value="NON_FICTION">Non Fiction</option>
-                <option value="ROMANCE">Romance</option>
-                <option value="SPIRITUAL">Spiritual</option>
+                {GENRES.map((g) => (
+                  <option key={g.value} value={g.value}>
+                    {g.label}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
 
-          <label className="text-black text-2xl font-medium leading-8 mt-6 self-start max-md:max-w-full">
-            Book Description
-          </label>
-          <textarea
-            name="description"
-            value={formData.description}
-            onChange={handleChange}
-            placeholder="Book's description..."
-            className="text-black text-xs font-medium leading-7 tracking-wide items-stretch border-[color:var(--Gray-600,#757575)] w-[933px] max-w-full mt-2 pl-5 pr-2 pt-1.5 pb-11 rounded-md border-[1.694px] border-solid self-start max-md:max-w-full"
-          />
+          <div className="flex flex-col">
+            <label htmlFor="edit-description" className={labelClass}>
+              Description
+            </label>
+            <textarea
+              id="edit-description"
+              name="description"
+              value={formData.description}
+              onChange={handleChange}
+              rows={5}
+              className={inputClass}
+              required
+            />
+          </div>
+
+          <div className="flex gap-3 mt-2">
+            <button
+              type="button"
+              onClick={closeModal}
+              className="flex-1 px-4 py-2.5 text-sm font-semibold text-neutral-700 border border-gray-300 hover:bg-gray-50 rounded-md transition focus:outline-none focus:ring-2 focus:ring-green-500"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={!isValid || loading}
+              className="flex-1 px-4 py-2.5 text-sm font-semibold uppercase tracking-wide text-white bg-green-600 hover:bg-green-700 disabled:opacity-60 rounded-md transition focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+            >
+              {loading ? <ClipLoader color="#ffffff" size={18} /> : "Update Book"}
+            </button>
+          </div>
         </form>
       </div>
-    </>
+    </div>
   );
 };
