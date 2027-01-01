@@ -1,15 +1,44 @@
 import { useEffect, useState } from "react";
-import Modal from "react-modal";
-import image1 from "../../../assets/images/landingPageImages/img_1.png";
-import image2 from "../../../assets/images/landingPageImages/img_2.png";
-import image3 from "../../../assets/images/landingPageImages/img_3.png";
-import image4 from "../../../assets/images/landingPageImages/img_4.png";
 import { Link, useNavigate } from "react-router-dom";
-import axios from "../../../api/axios";
+import Modal from "react-modal";
+import axios from "../../../api/axios.jsx";
+import { useConfig } from "../../../hooks/useConfig.js";
 import { CheckoutPayment } from "../../payment/CheckoutPayment.jsx";
-import {useConfig} from "../../../hooks/useConfig.js";
-import {AlreadyPurchasedBooks} from "../../../utils/AlreadyPurchasedBooks.jsx";
-import {BookCard} from "../landing/BookCard.jsx";
+import { AlreadyPurchasedBooks } from "../../../utils/AlreadyPurchasedBooks.jsx";
+import { BookCard } from "../landing/BookCard.jsx";
+import { GoBackButton } from "./Pagination.jsx";
+
+const FALLBACK_COVER =
+  "data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300'%3E%3Crect width='200' height='300' fill='%23f3f4f6'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%239ca3af' font-family='sans-serif' font-size='14'%3ENo cover%3C/text%3E%3C/svg%3E";
+
+const centeredModalStyle = {
+  overlay: {
+    position: "fixed",
+    inset: 0,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    zIndex: 1000,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "1rem",
+  },
+  content: {
+    position: "relative",
+    inset: "auto",
+    top: "auto",
+    left: "auto",
+    right: "auto",
+    bottom: "auto",
+    width: "100%",
+    maxWidth: "36rem",
+    background: "transparent",
+    border: "none",
+    padding: 0,
+    overflow: "visible",
+  },
+};
+
+const formatPrice = (p) => `₦${Number(p || 0).toLocaleString()}`;
 
 export const Checkout = ({
   recommended,
@@ -18,342 +47,256 @@ export const Checkout = ({
   setStatusMessage,
   setStatusColor,
 }) => {
+  const navigate = useNavigate();
+
   const enableStatus = (title, message, color) => {
-    handleStatus();
     setStatusTitle(title);
     setStatusMessage(message);
     setStatusColor(color);
+    handleStatus();
   };
-
-  const [totalPrice, setTotalPrice] = useState();
-
-  const [dep, setDep] = useState(false);
 
   const [cart, setCart] = useState([]);
+  const [cartStatus, setCartStatus] = useState("loading");
+  const [totalPrice, setTotalPrice] = useState(0);
+  const [alreadyPurchased, setAlreadyPurchased] = useState([]);
+  const [isPayOpen, setIsPayOpen] = useState(false);
+  const [isAlreadyOpen, setIsAlreadyOpen] = useState(false);
+  const [dep, setDep] = useState(false);
+  const toggleDep = () => setDep((v) => !v);
 
-  const [alreadyPurchased, setAlreadyPurchased] = useState([])
+  useEffect(() => {
+    let cancelled = false;
+    setCartStatus("loading");
+    axios
+      .get("/cart", useConfig())
+      .then((res) => {
+        if (cancelled) return;
+        const items = res.data?.responseData ?? [];
+        setCart(items);
+        setTotalPrice(items.reduce((sum, b) => sum + (b.price || 0), 0));
+        setCartStatus("ready");
+      })
+      .catch(() => !cancelled && setCartStatus("error"));
+    return () => {
+      cancelled = true;
+    };
+  }, [dep]);
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
-
-  const [purchasedModal, setPurchasedModal] = useState(false)
-
-  const navigate = useNavigate();
-
-  const handleDep = () => {
-    setDep(!dep);
-  };
-
-  const handleDownloadClick = () => {
-    setIsModalOpen(true);
-  };
-
-  const handleCloseModal = () => {
-    setIsModalOpen(false);
-  };
-
-  const handleAlreadyPurchasedClose = () => {
-    setPurchasedModal(false)
-  }
-
-  const handleGoBack = () => {
-    navigate(-1);
-  };
+  useEffect(() => {
+    let cancelled = false;
+    axios
+      .get("/cart/already-purchased", useConfig())
+      .then((res) => {
+        if (cancelled) return;
+        const list = res.data?.responseData ?? [];
+        setAlreadyPurchased(list);
+        setIsAlreadyOpen(list.length > 0);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [dep]);
 
   const handleRemoveFromCart = async (id) => {
     try {
-      await axios
-        .delete(`/cart/removeFromCart/${id}`, {
-          headers: {
-            Authorization: `Bearer ${JSON.parse(localStorage.getItem("userData")).accessToken}`,
-          },
-        })
-        .then((response) => {
-          console.log(response.data.responseMessage);
-          setDep(!dep);
-        });
-    } catch (error) {
-      console.log(error.message);
+      await axios.delete(`/cart/removeFromCart/${id}`, useConfig());
+      toggleDep();
+      enableStatus("Removed", "Book removed from your cart.", "bg-neutral-700");
+    } catch {
+      enableStatus("Oops!", "Couldn't remove item. Try again.", "bg-red-600");
     }
   };
-
-  useEffect(() => {
-    const getCartContent = async () => {
-      const response = await axios.get("/cart", {
-        headers: {
-          Authorization: `Bearer ${JSON.parse(localStorage.getItem("userData")).accessToken}`,
-        },
-      });
-
-      setCart(response.data.responseData);
-
-      let price = 0;
-
-      response.data.responseData.map((data) => {
-        price += data.price;
-      });
-
-      setTotalPrice(price);
-
-      console.log(response.data.responseData);
-    };
-
-    getCartContent();
-  }, [dep]);
-
-  useEffect(() => {
-    const getAlreadyPurchasedBooks = async () => {
-      const response =  await axios.get("/cart/already-purchased", useConfig())
-
-      setAlreadyPurchased(response.data.responseData)
-      setPurchasedModal(response.data.responseData.length > 0)
-    }
-
-    getAlreadyPurchasedBooks()
-  }, [dep]);
-
 
   const handleAddToCart = async (id) => {
-
     const formData = new FormData();
     formData.append("id", id);
-
     try {
-      await axios
-          .post("/cart/addToCart", formData, {
-            headers: {
-              Authorization: `Bearer ${JSON.parse(localStorage.getItem("userData")).accessToken}`,
-            },
-          })
-          .then((response) => {
-            console.log(response.data.responseData);
-
-            if (response.data.responseMessage === "alreadyAdded") {
-              enableStatus(
-                  "Already added",
-                  "Book has already been added to Cart",
-                  "bg-red-300",
-              );
-            } else {
-              enableStatus(
-                  "Add to Cart Successful",
-                  "Book has been added to cart successfully",
-                  "bg-green-600",
-              );
-            }
-
-            handleDep()
-          });
-    } catch (error) {
-      enableStatus(
-          "Oops!",
-          "Something went wrong please try again",
-          "bg-red-600",
-      );
+      const res = await axios.post("/cart/addToCart", formData, useConfig());
+      if (res.data.responseMessage === "alreadyAdded") {
+        enableStatus("Already in cart", "That book is already in your cart.", "bg-gray-500");
+      } else {
+        enableStatus("Added", "Book added to your cart.", "bg-green-600");
+        toggleDep();
+      }
+    } catch {
+      enableStatus("Oops!", "Something went wrong. Try again.", "bg-red-600");
     }
   };
 
-  return (
-    <>
-      <div className="bg-white flex flex-col items-stretch pb-3 max-md:mt-40">
-        <span className="flex w-full flex-col mt-4 md:mt-[4rem] px-16 max-md:px-5">
-          <span
-            onClick={handleGoBack}
-            className="cursor-pointer hover:scale-105 transition items-stretch flex gap-2 self-start"
-          >
-            <img
-              loading="lazy"
-              src="https://cdn.builder.io/api/v1/image/assets/TEMP/c8ab344b5648a3c5f083d2c3c5742c3e42e45fbb8e112879cda83205c8b5f6d1?"
-              className="aspect-square object-contain object-center w-6 overflow-hidden shrink-0 max-w-full"
-            />
-            <div className="text-gray-900 text-base font-semibold leading-6 tracking-normal grow whitespace-nowrap self-start">
-              Go back
-            </div>
-          </span>
-          <div className="self-stretch mt-8 max-md:max-w-full">
-            <div className="text-black text-2xl font-semibold leading-8 max-w-[177px]">
-              YOUR CART ({cart?.length})
-            </div>
-            <div className="gap-5 flex flex-col md:flex-row max-md:flex-col max-md:items-stretch max-md:gap-0">
-              <div className="flex flex-col items-stretch w-full md:w-[65%] md:ml-0">
-                <span className="flex flex-col items-stretch mt-16 md:mt-10 max-md:max-w-full">
-                  {cart.map((book) => (
-                    <div className="pr-3 items-center flex gap-2 mt-3 max-md:max-w-full max-md:flex-wrap">
-                      <img
-                        loading="lazy"
-                        src={book?.bookCover}
-                        className="aspect-[0.78] object-contain object-center w-[5rem] overflow-hidden shrink-0 max-w-full"
-                      />
-                      <span className="items-center self-center flex w-full justify-between gap-5 my-auto max-md:max-w-full max-md:flex-wrap">
-                        <span className="items-stretch flex grow basis-[0%] flex-col">
-                          <div className="text-neutral-800 text-base font-bold leading-6">
-                            {book?.bookTitle}
-                          </div>
-                          <div className="text-neutral-500 text-sm leading-5 mt-2">
-                            by {book?.author}
-                          </div>
-                          <div
-                            onClick={() => handleRemoveFromCart(book?.id)}
-                            className="cursor-pointer hover:text-red-700 w-fit transition text-red-500 text-l font-medium leading-10"
-                          >
-                            Remove
-                          </div>
-                        </span>
-                        <div className="text-black text-center text-base font-medium leading-6 tracking-normal self-center whitespace-nowrap my-auto">
-                          N{book?.price}
-                        </div>
-                      </span>
-                    </div>
-                  ))}
-                  <div className="bg-zinc-100 flex shrink-0 h-px flex-col mt-2 max-md:max-w-full" />
-                  <Link to={"/user-dashboard/categories"} className="w-fit hover:text-green-700 text-green-500 text-sm leading-5 tracking-tighter mt-3.5 max-md:max-w-full">
-                    CONTINUE SHOPPING
-                  </Link>
-                </span>
+  if (cartStatus === "loading") {
+    return (
+      <div className="container mx-auto max-w-6xl px-4 lg:px-6 py-6 md:py-10">
+        <GoBackButton onClick={() => navigate(-1)} />
+        <div className="mt-8 grid md:grid-cols-[1fr_20rem] gap-6 animate-pulse">
+          <div className="space-y-4">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex gap-4">
+                <div className="w-20 h-28 bg-gray-200 rounded" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 bg-gray-200 w-3/4 rounded" />
+                  <div className="h-3 bg-gray-200 w-1/2 rounded" />
+                </div>
               </div>
-
-              <div className="flex flex-col items-stretch w-full md:w-[35%] ml-5 md:ml-0">
-                <span className="items-stretch border border-[color:var(--Green-2,#27AE60)] bg-white flex w-full grow flex-col mx-auto pt-7 pb-12 px-8 border-solid md:mt-10 max-md:px-5">
-                  <div className="text-black text-3xl font-bold leading-10 tracking-wide">
-                    Order Summary
-                  </div>
-                  {cart.map((book) => (
-                    <span className="items-stretch flex justify-between gap-5 mt-6">
-                      <div className="text-black text-base font-medium leading-6 tracking-normal">
-                        {book?.bookTitle}
-                      </div>
-                      <div className="text-black text-base font-medium leading-6 tracking-normal">
-                        {book?.price}
-                      </div>
-                    </span>
-                  ))}
-                  <div className="bg-gray-200 shrink-0 h-[3px] mt-6" />
-                  <span className="items-stretch flex justify-between gap-5 mt-6">
-                    <div className="text-black text-base font-medium leading-6 tracking-normal">
-                      Promo Code
-                    </div>
-                    <div className="text-black text-base font-medium leading-6 tracking-normal">
-                      10%OFF
-                    </div>
-                  </span>
-                  <div className="bg-gray-200 shrink-0 h-[3px] mt-6" />
-                  <span className="items-stretch flex justify-between gap-5 mt-6">
-                    <div className="text-green-500 text-base font-medium leading-6 tracking-normal">
-                      Total
-                    </div>
-                    <div className="text-black text-base font-medium leading-6 tracking-normal">
-                      {totalPrice}
-                    </div>
-                  </span>
-                  {totalPrice < 1 ? (
-                    <Link
-                      to="/user-dashboard/categories"
-                      className="cursor-pointer hover:bg-blue-600 transition text-white text-sm text-center font-semibold leading-5 whitespace-nowrap justify-center items-center bg-blue-500 mt-12 mb-11 px-16 py-3 rounded-xl max-md:my-10 max-md:px-5"
-                    >
-                      GO SHOPPING
-                    </Link>
-                  ) : (
-                    <span
-                      className="cursor-pointer hover:bg-green-600 transition text-white text-sm text-center font-semibold leading-5 whitespace-nowrap justify-center items-center bg-green-500 mt-12 mb-11 px-16 py-3 rounded-xl max-md:my-10 max-md:px-5"
-                      onClick={handleDownloadClick}
-                    >
-                      CHECKOUT
-                    </span>
-                  )}
-                  <Modal
-                    isOpen={isModalOpen}
-                    onRequestClose={handleCloseModal}
-                    style={{
-                      overlay: {
-                        backgroundColor: "rgba(0, 0, 0, 0.5)",
-                        zIndex: 1000,
-                      },
-                      content: {
-                        maxWidth: "592px",
-                        maxHeight: "500px",
-                        margin: "auto",
-                        background: "white",
-                        borderRadius: "8px",
-                        padding: "0px",
-                      },
-                    }}
-                  >
-                    <CheckoutPayment
-                      handleBuy={handleCloseModal}
-                      handleStatus={handleStatus}
-                      setStatusTitle={setStatusTitle}
-                      setStatusMessage={setStatusMessage}
-                      setStatusColor={setStatusColor}
-                      books={cart}
-                      totalPrice={totalPrice}
-                      dep={handleDep}
-                    />
-                  </Modal>
-
-
-
-                  <Modal
-                      isOpen={purchasedModal}
-                      onRequestClose={handleAlreadyPurchasedClose}
-                      style={{
-                        overlay: {
-                          backgroundColor: "rgba(0, 0, 0, 0.5)",
-                          zIndex: 1000,
-                        },
-                        content: {
-                          maxWidth: "592px",
-                          maxHeight: "fit-content",
-                          margin: "auto",
-                          background: "white",
-                          borderRadius: "8px",
-                          padding: "0px",
-                        },
-                      }}
-                  >
-                    <AlreadyPurchasedBooks
-                      alreadyPurchasedBooks={alreadyPurchased}
-                      dep={handleDep}
-                    />
-                  </Modal>
-                </span>
-              </div>
-            </div>
+            ))}
           </div>
-          <div className="text-black text-center text-2xl font-semibold leading-8 self-center mt-5">
-            YOU MIGHT ALSO LIKE
-          </div>
-          <div className="self-center w-full max-w-[1120px] mt-8 px-2 py-2.5 max-md:pr-5">
-            <div className="gap-5 flex flex-col md:flex-row max-md:flex-col max-md:items-stretch max-md:gap-0">
-
-              {recommended?.map(
-                  (book, index) => (
-                      <div key={index} className="flex flex-col items-stretch max-w-[15rem] md:w-[25%] md:ml-0 mb-5 md:mb-0">
-                        <span className="justify-center items-stretch shadow-sm flex grow flex-col md:mt-9 max-md:px-5">
-                          <img
-                              loading="lazy"
-                              src={book.bookCover}
-                              className="aspect-[0.65] object-contain object-center overflow-hidden"
-                          />
-                          <div className="text-black text-xl font-semibold leading-6 mt-2.5">
-                            {book.bookTitle}
-                          </div>
-                          <div className="text-neutral-600 text-xl leading-6 mt-2.5">
-                            {book.author}
-                          </div>
-                          <div className="text-black text-xl font-medium leading-6 mt-2">
-                            N {book.price}
-                          </div>
-                          <span onClick={() => (handleAddToCart(book.id))} className="hover:bg-green-700 transition cursor-pointer text-white text-xs font-medium leading-4 uppercase whitespace-nowrap justify-center items-center bg-green-600 mt-2.5 px-16 py-5 rounded border-[0.771px] border-solid border-green-600 max-md:mr-2.5 max-md:px-5">
-                            Add to cART
-                          </span>
-                        </span>
-                      </div>
-                  )
-              )}
-
-            </div>
-          </div>
-        </span>
+          <div className="h-60 bg-gray-200 rounded" />
+        </div>
       </div>
-    </>
+    );
+  }
+
+  return (
+    <div className="container mx-auto max-w-6xl px-4 lg:px-6 py-6 md:py-10">
+      <GoBackButton onClick={() => navigate(-1)} />
+
+      <h1 className="mt-6 text-2xl md:text-3xl font-semibold text-black">
+        Your Cart ({cart.length})
+      </h1>
+
+      {cart.length === 0 ? (
+        <div className="mt-10 border border-dashed border-gray-300 rounded-lg py-14 flex flex-col items-center text-center">
+          <div className="text-neutral-700 text-lg font-medium">Your cart is empty</div>
+          <p className="text-neutral-500 text-sm mt-2">Browse the catalogue to add books.</p>
+          <Link
+            to="/user-dashboard/categories"
+            className="mt-5 inline-flex items-center px-6 py-3 text-sm font-semibold uppercase tracking-wide text-white bg-green-600 hover:bg-green-700 rounded-md transition focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+          >
+            Continue shopping
+          </Link>
+        </div>
+      ) : (
+        <div className="mt-8 grid grid-cols-1 lg:grid-cols-[1fr_22rem] gap-6 lg:gap-10">
+          <div className="flex flex-col">
+            <ul className="divide-y divide-gray-200">
+              {cart.map((book) => (
+                <li key={book.id} className="flex items-start gap-4 py-4">
+                  <Link
+                    to={`/user-dashboard/book-details/${book.id}`}
+                    className="shrink-0 w-20 sm:w-24 aspect-[2/3] bg-gray-100 rounded overflow-hidden"
+                  >
+                    <img
+                      src={book.bookCover || FALLBACK_COVER}
+                      onError={(e) => (e.currentTarget.src = FALLBACK_COVER)}
+                      alt={book.bookTitle ? `${book.bookTitle} cover` : "Cover"}
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                  </Link>
+                  <div className="flex-1 min-w-0">
+                    <Link
+                      to={`/user-dashboard/book-details/${book.id}`}
+                      className="block text-neutral-800 text-base font-semibold hover:text-green-700 transition truncate"
+                    >
+                      {book.bookTitle}
+                    </Link>
+                    <div className="text-neutral-500 text-sm mt-1 truncate">
+                      by {book.author}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveFromCart(book.id)}
+                      className="mt-2 text-sm font-medium text-red-500 hover:text-red-700 transition focus:outline-none focus:ring-2 focus:ring-red-400 rounded"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <div className="text-base font-medium text-black whitespace-nowrap">
+                    {formatPrice(book.price)}
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            <Link
+              to="/user-dashboard/categories"
+              className="mt-4 text-sm font-semibold text-green-600 hover:text-green-700 self-start focus:outline-none focus:ring-2 focus:ring-green-500 rounded"
+            >
+              CONTINUE SHOPPING
+            </Link>
+          </div>
+
+          <aside className="border border-green-500 bg-white rounded-lg p-6 h-fit lg:sticky lg:top-24">
+            <h2 className="text-xl font-bold text-black tracking-wide">Order Summary</h2>
+
+            <ul className="mt-5 space-y-3">
+              {cart.map((book) => (
+                <li key={book.id} className="flex items-start justify-between gap-3 text-sm">
+                  <span className="text-neutral-700 line-clamp-1">{book.bookTitle}</span>
+                  <span className="text-black font-medium whitespace-nowrap">
+                    {formatPrice(book.price)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="h-px bg-gray-200 my-4" />
+
+            <div className="flex items-center justify-between text-base">
+              <span className="font-semibold text-green-600">Total</span>
+              <span className="font-bold text-black">{formatPrice(totalPrice)}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsPayOpen(true)}
+              className="mt-6 w-full px-6 py-3 text-sm font-semibold uppercase tracking-wide text-white bg-green-600 hover:bg-green-700 rounded-md transition focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+            >
+              Checkout
+            </button>
+          </aside>
+        </div>
+      )}
+
+      {recommended && recommended.length > 0 && (
+        <section className="mt-16">
+          <h2 className="text-center text-2xl font-semibold text-black">You might also like</h2>
+          <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+            {recommended.slice(0, 4).map((book) => (
+              <BookCard
+                key={book.id}
+                bookId={book.id}
+                bookCover={book.bookCover}
+                bookTitle={book.bookTitle}
+                author={book.author}
+                price={book.price}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <Modal
+        isOpen={isPayOpen}
+        onRequestClose={() => setIsPayOpen(false)}
+        ariaHideApp={false}
+        style={centeredModalStyle}
+      >
+        <CheckoutPayment
+          handleBuy={() => setIsPayOpen(false)}
+          handleStatus={handleStatus}
+          setStatusTitle={setStatusTitle}
+          setStatusMessage={setStatusMessage}
+          setStatusColor={setStatusColor}
+          books={cart}
+          totalPrice={totalPrice}
+          dep={toggleDep}
+        />
+      </Modal>
+
+      <Modal
+        isOpen={isAlreadyOpen}
+        onRequestClose={() => setIsAlreadyOpen(false)}
+        ariaHideApp={false}
+        style={centeredModalStyle}
+      >
+        <AlreadyPurchasedBooks
+          alreadyPurchasedBooks={alreadyPurchased}
+          dep={toggleDep}
+          onClose={() => setIsAlreadyOpen(false)}
+        />
+      </Modal>
+    </div>
   );
 };

@@ -1,75 +1,79 @@
+import { useState } from "react";
+import { ClipLoader } from "react-spinners";
 import axios from "../api/axios.jsx";
-import {useConfig} from "../hooks/useConfig.js";
-import {useState} from "react";
-import {ClipLoader} from "react-spinners";
+import { useConfig } from "../hooks/useConfig.js";
 
-export const AlreadyPurchasedBooks = ({alreadyPurchasedBooks, dep}) => {
-    const [clip, setClip] = useState(false);
+const FALLBACK_COVER =
+  "data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 300'%3E%3Crect width='200' height='300' fill='%23f3f4f6'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%239ca3af' font-family='sans-serif' font-size='16'%3ENo cover%3C/text%3E%3C/svg%3E";
 
-    const handleRemoveAlreadyPurchased = async () => {
-        const idList = []
+export const AlreadyPurchasedBooks = ({ alreadyPurchasedBooks = [], dep, onClose }) => {
+  const [loading, setLoading] = useState(false);
 
-        alreadyPurchasedBooks.forEach(
-            book => {
-                idList.push(book.id)
-            }
-        )
-
-        setClip(true)
-
-        await axios.delete(`/cart/already-purchased?ids=${idList}`, useConfig())
-            .then(response => {
-                setClip(false)
-                console.log(response.data.responseMessage)
-                dep()
-            }).catch(error => {
-                setClip(false)
-                console.log(error.response.message
-            )})
+  const handleRemoveAlreadyPurchased = async () => {
+    const idList = alreadyPurchasedBooks.map((b) => b.id);
+    setLoading(true);
+    try {
+      await axios.delete(`/cart/already-purchased?ids=${idList}`, useConfig());
+      dep?.();
+      onClose?.();
+    } catch {
+      /* swallow */
+    } finally {
+      setLoading(false);
     }
+  };
 
-    return (
-        <>
-            <div className="bg-white shadow-lg mx-auto flex max-w-[592px] flex-col px-10 py-11 rounded-xl max-md:px-5">
-                <div className="text-center mb-5 text-black text-2xl font-semibold leading-8 self-stretch max-md:max-w-full">
-                    ALREADY PURCHASED BOOKS
-                </div>
+  return (
+    <div className="bg-white shadow-lg mx-auto flex flex-col px-6 md:px-10 py-8 md:py-11 rounded-xl w-full max-w-lg relative">
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100 focus:outline-none focus:ring-2 focus:ring-green-500"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+          </svg>
+        </button>
+      )}
 
-                <div>
-                    <p className="text-center">These books have already been purchased by you.</p>
-                    <p className="text-center">please remove them to continue.</p>
-                    <p className="flex my-4">
-                        {alreadyPurchasedBooks.map(
-                            book => (
-                                <div key={book.id}>
-                                    <img
-                                        className="w-[10rem] mx-2"
-                                        src={book.bookCover}
-                                    />
-                                    <p className="px-4 text-center">
-                                        {book.bookTitle}
-                                    </p>
-                                </div>
-                            )
-                        )}
-                    </p>
-                </div>
+      <div className="text-center text-black text-xl md:text-2xl font-semibold mt-2">
+        ALREADY PURCHASED
+      </div>
 
-                <div>
-                    <div
-                        onClick={handleRemoveAlreadyPurchased}
-                        className="cursor-pointer hover:bg-green-600 transition text-center text-white text-sm font-semibold leading-5 whitespace-nowrap justify-center items-center bg-green-500 w-full max-w-full mt-2 px-16 py-[1rem] rounded-xl self-start max-md:ml-2.5 max-md:mt-10 max-md:px-5"
-                    >
-                        <div className="text-center w-full">
-                            {!clip ? (
-                                "Remove All to Proceed"
-                            ) : (
-                                <ClipLoader color="#FFFFFF" loading={true} size={18} />
-                            )}
-                        </div>
-                    </div>
-                </div>
+      <p className="text-center text-sm text-neutral-600 mt-3">
+        You already own the {alreadyPurchasedBooks.length === 1 ? "book" : "books"} below. Remove{" "}
+        {alreadyPurchasedBooks.length === 1 ? "it" : "them"} to continue checkout.
+      </p>
+
+      <div className="mt-5 flex flex-wrap justify-center gap-4 max-h-64 overflow-y-auto">
+        {alreadyPurchasedBooks.map((book) => (
+          <div key={book.id} className="flex flex-col items-center w-24">
+            <div className="w-24 aspect-[2/3] bg-gray-100 rounded overflow-hidden">
+              <img
+                src={book.bookCover || FALLBACK_COVER}
+                onError={(e) => (e.currentTarget.src = FALLBACK_COVER)}
+                alt={book.bookTitle ? `${book.bookTitle} cover` : "Cover"}
+                className="w-full h-full object-cover"
+                loading="lazy"
+              />
             </div>
-        </>
-    );
-}
+            <p className="mt-2 text-xs text-center text-neutral-700 line-clamp-2">
+              {book.bookTitle}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <button
+        type="button"
+        onClick={handleRemoveAlreadyPurchased}
+        disabled={loading}
+        className="mt-6 flex items-center justify-center gap-3 bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-sm font-semibold py-3 rounded-xl transition focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+      >
+        {loading ? <ClipLoader color="#ffffff" size={18} /> : "Remove All to Proceed"}
+      </button>
+    </div>
+  );
+};
